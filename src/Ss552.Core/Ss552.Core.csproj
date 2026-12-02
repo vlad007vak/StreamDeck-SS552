@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Logika bez Windows: konfiguracja, komendy, decyzje (testowana na falszywkach) -->
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Ss552.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ss552.Tests" />
+  </ItemGroup>
+
+</Project>

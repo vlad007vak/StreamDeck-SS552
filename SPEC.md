@@ -19,8 +19,8 @@ Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (
   - `src/Ss552` (`net10.0-windows`, **WinExe**) — punkt wejścia + implementacje Windows (P/Invoke, COM, Core Audio, UIA, WMI). Tryb CLI (`ss552.exe <komenda>`) albo tryb pluginu (gdy Stream Station poda `-port … -pluginUUID …`).
   - `tests/Ss552.Tests` — testy Core na fałszywych implementacjach + testy artefaktu (exe).
   - Część 7: osobny mały `src/Ss552.Cooler` (pomocnik z uprawnieniami admina).
-- **D3** Interfejsy (świat zewnętrzny): `IProcesses` (start, lista, drzewo procesów), `IWindows` (szukaj/aktywuj okno), `IShell` (ShellExecute, ToggleDesktop), `IPower`, `IGit`, `IFiles`, `IClock`, `IAudio` (część 2), `IUiTree` (część 9), `ICooler` (część 7), `IHeadset` (część 8). W testach — fałszywe, zapisujące wywołania.
-- **D4** Konfiguracja: `%APPDATA%\StreamDeckSS552\config.json` (poza folderem programu i pluginu — reinstalacja go nie nadpisze). JSON z komentarzami `//`, klucze po angielsku, komentarze po polsku. Brak pliku → tworzony z wartościami domyślnymi (wykryte ścieżki). Ścieżka opisana w README projektu.
+- **D3** Interfejsy (świat zewnętrzny): `IPlatform` (procesy i drzewo procesów, okna, ShellExecute, pulpit, blokada, uśpienie, ekrany, skróty `.lnk`, czekanie), `IAudio` (część 2), później `IUiTree` (9), `ICooler` (7), `IHeadset` (8). W testach — fałszywe, zapisujące wywołania. System plików — prawdziwy (testy na katalogach tymczasowych). *(Zmiana 2026-12-02 przy E1.1: jeden `IPlatform` zamiast siedmiu małych interfejsów — prostsze fałszywki, ta sama testowalność.)*
+- **D4** Konfiguracja: `%APPDATA%\StreamDeckSS552\config.json` (poza folderem programu i pluginu — reinstalacja go nie nadpisze). JSON z komentarzami `//`, klucze po angielsku, komentarze po polsku. Brak pliku → tworzony z szablonu (ścieżki ustalone w zwiadzie); szablon jest jedynym źródłem wartości domyślnych (brakujące klucze w pliku użytkownika = wartości z szablonu). Ścieżka opisana w README projektu.
 - **D5** Log: `%APPDATA%\StreamDeckSS552\log.txt` (powyżej 1 MB → `log.old.txt`). Błąd komendy = wpis w logu + kod wyjścia ≠ 0; żadnych okien z komunikatami (kradłyby fokus w grze). W pluginie błąd → `showAlert` na przycisku.
 - **D6** „Otwórz lub pokaż”: jest widoczne okno procesu → przywróć i daj na wierzch; nie ma (zasobnik / nie działa) → uruchom cel z konfigu. Programy jednoinstancyjne (Telegram, Discord, Steam, Claude, Menedżer zadań) same pokazują okno przy ponownym uruchomieniu — to pewniejsze niż szukanie ukrytego okna.
 - **D7** Wbudowane akcje Stream Station tam, gdzie wystarczą: Hotkey (Discord Ctrl+Alt+Shift+F8, NVIDIA Alt+F10 i Alt+R), Multimedia (Spotify), Folder / Wstecz (strony). Reszta — komendy `ss552.exe`.
@@ -218,7 +218,7 @@ Komendy dźwięku przez Core Audio (COM, bez modułów PowerShell), gotowe do u�
 - **K2.1** `mic`: urządzenie nagrywania dobrane po nazwie z konfigu, nie domyślne; brak urządzenia → błąd, nic nie wyciszone; przełącznik odwraca stan.
 - **K2.2** `output`: domyślne = słuchawki → głośniki; inne → słuchawki, jeśli aktywne; słuchawki nieaktywne (wyłączone) → głośniki + komunikat „Arctis niedostępne”; ustawiane wyłącznie role Console i Multimedia.
 - **K2.3** `volume`: zmiana o n × krok, obcięcie do 0–100; dotyczy wszystkich sesji procesu na **wszystkich** aktywnych wyjściach (Discord gra na Arctis, gdy domyślne jest GS3).
-- **K2.4** `foreground`: proces aktywnego okna → jego sesje; brak → przodkowie, potem potomkowie, potem procesy o tej samej nazwie exe; brak → komunikat „brak dźwięku”, nic się nie zmienia.
+- **K2.4** `foreground`: proces aktywnego okna → jego sesje; brak → potomkowie (przeglądarki grają z procesu potomnego), potem przodkowie (bez `explorer` i dalej w górę), potem procesy o tej samej nazwie exe; brak → komunikat „brak dźwięku”, nic się nie zmienia. *(Zmiana 2026-12-02 przy E2.1: potomkowie przed przodkami — Opera GX / Chrome.)*
 - **K2.5** `mute`: przełącza wyciszenie celu; `master` = domyślne urządzenie wyjścia.
 - **K2.6** Nienaruszalność: żadna komenda nie ustawia roli Communications ani urządzenia aplikacji (fałszywy `IAudio` zapisuje każde wywołanie).
 - **K2.7** Nazwy urządzeń: dopasowanie fragmentu bez wielkości liter („Sound Blaster GS3” pasuje do „Speakers (Sound Blaster GS3)”); dwa pasujące → błąd niejednoznaczności.
@@ -228,6 +228,10 @@ Komendy dźwięku przez Core Audio (COM, bez modułów PowerShell), gotowe do u�
 - **R2.2** `mic`: Fifine wyciszony w Windows; czy dioda AM8 reaguje (UKLAD: raczej nie).
 - **R2.3** Głośności widoczne w mikserze Windows; `foreground` na Fortnite, GTA V, Spider-Man 2, Subnautica.
 - **R2.4** Arctis wyłączone → `output` zostaje na GS3 i loguje komunikat.
+
+## 2.6 Ryzyka części 2
+- **Wyłączone Arctis nie znikają z Windows**: odbiornik USB zostaje podłączony, więc urządzenie „Headphones (Arctis Nova 7 Gen 2)” jest dalej aktywne, gdy słuchawki są wyłączone. Część 2 wykrywa tylko wyjęty odbiornik; wyłączone słuchawki rozpozna część 8 (HeadsetControl: `BATTERY_UNAVAILABLE`) i wtedy `output` nie przełączy na Arctis.
+- `IPolicyConfig` nieudokumentowany (§6).
 
 ---
 

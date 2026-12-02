@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- ss552.exe: bez konsoli (WinExe), bez admina (asInvoker w app.manifest) -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>ss552</AssemblyName>
+    <RootNamespace>Ss552</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ss552.Core\Ss552.Core.csproj" />
+  </ItemGroup>
+
+</Project>
