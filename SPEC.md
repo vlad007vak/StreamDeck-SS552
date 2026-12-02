@@ -222,6 +222,7 @@ Komendy dźwięku przez Core Audio (COM, bez modułów PowerShell), gotowe do u�
 - **K2.5** `mute`: przełącza wyciszenie celu; `master` = domyślne urządzenie wyjścia.
 - **K2.6** Nienaruszalność: żadna komenda nie ustawia roli Communications ani urządzenia aplikacji (fałszywy `IAudio` zapisuje każde wywołanie).
 - **K2.7** Nazwy urządzeń: dopasowanie fragmentu bez wielkości liter („Sound Blaster GS3” pasuje do „Speakers (Sound Blaster GS3)”); dwa pasujące → błąd niejednoznaczności.
+- *(Doprecyzowanie 2026-12-02 przy E2.1: urządzenia szukane tylko w swoim kierunku — „fifine Microphone” wśród nagrywania, bo „Speakers (fifine Microphone)” to wyjście; brak sesji celu → kod 1 + „brak dzwieku” w logu; K2.1/K2.2 obejmują też skróty `mic`, `output`; raport `diag` z urządzeniami i sesjami — test w K2.7.)*
 
 ## 2.5 Ręczne kontrole
 - **R2.1** `output` naprawdę przełącza dźwięk; Discord dalej gra na Arctis; urządzenie komunikacji bez zmian (Panel dźwięku).

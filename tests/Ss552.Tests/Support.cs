@@ -66,6 +66,79 @@ internal sealed class FakePlatform : IPlatform
     }
 }
 
+/// <summary>Falszywe Core Audio: stan w pamieci, kazdy zapis w Writes.</summary>
+internal sealed class FakeAudio : IAudio
+{
+    public List<AudioDevice> Render { get; } = [];
+    public List<AudioDevice> Capture { get; } = [];
+    public Dictionary<(Flow, Role), string> Defaults { get; } = [];
+    public Dictionary<string, float> Volume { get; } = [];
+    public Dictionary<string, bool> Mute { get; } = [];
+    public List<AudioSession> Sessions { get; } = [];
+    public List<string> Writes { get; } = [];
+    public List<(string Id, Role Role)> DefaultSets { get; } = [];
+
+    public FakeAudio AddRender(string id, string name) { Render.Add(new AudioDevice(id, name)); return this; }
+    public FakeAudio AddCapture(string id, string name) { Capture.Add(new AudioDevice(id, name)); return this; }
+
+    public FakeAudio AddSession(string key, int pid, string deviceId, float volume, bool muted = false)
+    {
+        Sessions.Add(new AudioSession(key, pid, deviceId, volume, muted));
+        return this;
+    }
+
+    /// <summary>Domyslne wyjscie we wszystkich trzech rolach (jak zwykle w Windows).</summary>
+    public FakeAudio DefaultRender(string id)
+    {
+        foreach (var r in Enum.GetValues<Role>()) Defaults[(Flow.Render, r)] = id;
+        return this;
+    }
+
+    public AudioSession Session(string key) => Sessions.Single(s => s.Key == key);
+
+    public IReadOnlyList<AudioDevice> GetDevices(Flow flow) => flow == Flow.Render ? Render : Capture;
+    public string? GetDefaultId(Flow flow, Role role) => Defaults.GetValueOrDefault((flow, role));
+
+    public void SetDefault(string deviceId, Role role)
+    {
+        Writes.Add($"SetDefault:{deviceId}:{role}");
+        DefaultSets.Add((deviceId, role));
+        Defaults[(Render.Any(d => d.Id == deviceId) ? Flow.Render : Flow.Capture, role)] = deviceId;
+    }
+
+    public bool GetMute(string deviceId) => Mute.GetValueOrDefault(deviceId);
+
+    public void SetMute(string deviceId, bool mute)
+    {
+        Writes.Add($"SetMute:{deviceId}:{mute}");
+        Mute[deviceId] = mute;
+    }
+
+    public float GetVolume(string deviceId) => Volume.GetValueOrDefault(deviceId, 0.5f);
+
+    public void SetVolume(string deviceId, float level)
+    {
+        Writes.Add($"SetVolume:{deviceId}:{level:0.00}");
+        Volume[deviceId] = level;
+    }
+
+    public IReadOnlyList<AudioSession> GetSessions() => [.. Sessions];
+
+    public void SetSessionVolume(string key, float level)
+    {
+        Writes.Add($"SetSessionVolume:{key}:{level:0.00}");
+        var i = Sessions.FindIndex(s => s.Key == key);
+        Sessions[i] = Sessions[i] with { Volume = level };
+    }
+
+    public void SetSessionMute(string key, bool mute)
+    {
+        Writes.Add($"SetSessionMute:{key}:{mute}");
+        var i = Sessions.FindIndex(s => s.Key == key);
+        Sessions[i] = Sessions[i] with { Muted = mute };
+    }
+}
+
 /// <summary>Katalog tymczasowy z config.json + falszywa platforma + App.</summary>
 internal sealed class TestEnv : IDisposable
 {
@@ -74,6 +147,7 @@ internal sealed class TestEnv : IDisposable
     public string Dir { get; }
     public AppPaths Paths { get; }
     public FakePlatform P { get; } = new();
+    public FakeAudio A { get; } = new();
 
     /// <param name="config">Obiekt serializowany do config.json (np. new { project = dir }); null = brak pliku.</param>
     public TestEnv(object? config = null)
@@ -105,7 +179,7 @@ internal sealed class TestEnv : IDisposable
         return path;
     }
 
-    public int Run(params string[] args) => new App(P, Paths, ExePath).Run(args);
+    public int Run(params string[] args) => new App(P, Paths, ExePath, A).Run(args);
 
     public string Log => File.Exists(Paths.LogFile) ? File.ReadAllText(Paths.LogFile) : "";
 
