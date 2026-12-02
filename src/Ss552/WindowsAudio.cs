@@ -1,0 +1,282 @@
+using System.Runtime.InteropServices;
+using Ss552.Core;
+
+namespace Ss552;
+
+/// <summary>Core Audio przez COM (bez modulow PowerShell). Poziomy 0..1.</summary>
+// shortcut: obiekty COM nie sa zwalniane recznie - proces CLI zyje ulamek sekundy; w pluginie (czesc 3) dodac Release
+internal sealed class WindowsAudio : IAudio
+{
+    private IMMDeviceEnumerator? enumerator;
+    private readonly Dictionary<string, ISimpleAudioVolume> sessionVolumes = [];
+
+    // leniwie: komendy bez dzwieku nie tworza COM
+    private IMMDeviceEnumerator Enumerator => enumerator ??= (IMMDeviceEnumerator)new MMDeviceEnumeratorClass();
+
+    public IReadOnlyList<AudioDevice> GetDevices(Flow flow)
+    {
+        Check(Enumerator.EnumAudioEndpoints((int)flow, DEVICE_STATE_ACTIVE, out var collection));
+        Check(collection.GetCount(out var count));
+        var list = new List<AudioDevice>();
+        for (uint i = 0; i < count; i++)
+        {
+            Check(collection.Item(i, out var device));
+            list.Add(new AudioDevice(Id(device), FriendlyName(device)));
+        }
+        return list;
+    }
+
+    public string? GetDefaultId(Flow flow, Role role)
+    {
+        var hr = Enumerator.GetDefaultAudioEndpoint((int)flow, (int)role, out var device);
+        if (hr == E_NOTFOUND) return null;
+        Check(hr);
+        return Id(device);
+    }
+
+    public void SetDefault(string deviceId, Role role)
+    {
+        // druga linia obrony SPEC §5: urzadzenie komunikacji (Discord) nigdy nie jest zmieniane
+        if (role == Role.Communications) throw new InvalidOperationException("rola Communications jest nienaruszalna");
+        var policy = (IPolicyConfig)new PolicyConfigClass();
+        Check(policy.SetDefaultEndpoint(deviceId, (int)role));
+    }
+
+    public bool GetMute(string deviceId)
+    {
+        Check(Endpoint(deviceId).GetMute(out var mute));
+        return mute;
+    }
+
+    public void SetMute(string deviceId, bool mute) => Check(Endpoint(deviceId).SetMute(mute, 0));
+
+    public float GetVolume(string deviceId)
+    {
+        Check(Endpoint(deviceId).GetMasterVolumeLevelScalar(out var level));
+        return level;
+    }
+
+    public void SetVolume(string deviceId, float level) =>
+        Check(Endpoint(deviceId).SetMasterVolumeLevelScalar(Math.Clamp(level, 0f, 1f), 0));
+
+    public IReadOnlyList<AudioSession> GetSessions()
+    {
+        sessionVolumes.Clear();
+        var list = new List<AudioSession>();
+        foreach (var device in GetDevices(Flow.Render))
+        {
+            var manager = (IAudioSessionManager2)Activate(device.Id, typeof(IAudioSessionManager2).GUID);
+            Check(manager.GetSessionEnumerator(out var sessions));
+            Check(sessions.GetCount(out var count));
+            for (var i = 0; i < count; i++)
+            {
+                Check(sessions.GetSession(i, out var session));
+                var control = (IAudioSessionControl2)session;
+                if (control.GetState(out var state) < 0 || state == AudioSessionStateExpired) continue;
+                if (control.IsSystemSoundsSession() == S_OK) continue;
+                control.GetProcessId(out var pid); // AUDCLNT_S_NO_SINGLE_PROCESS to tez sukces
+                Check(control.GetSessionInstanceIdentifier(out var instance));
+
+                var volume = (ISimpleAudioVolume)session;
+                Check(volume.GetMasterVolume(out var level));
+                Check(volume.GetMute(out var muted));
+                var key = device.Id + "|" + instance;
+                sessionVolumes[key] = volume;
+                list.Add(new AudioSession(key, (int)pid, device.Id, level, muted));
+            }
+        }
+        return list;
+    }
+
+    public void SetSessionVolume(string key, float level) =>
+        Check(Session(key).SetMasterVolume(Math.Clamp(level, 0f, 1f), 0));
+
+    public void SetSessionMute(string key, bool mute) => Check(Session(key).SetMute(mute, 0));
+
+    private ISimpleAudioVolume Session(string key)
+    {
+        if (!sessionVolumes.ContainsKey(key)) GetSessions();
+        return sessionVolumes.TryGetValue(key, out var v) ? v : throw new InvalidOperationException("sesja audio zniknela: " + key);
+    }
+
+    private IAudioEndpointVolume Endpoint(string deviceId) =>
+        (IAudioEndpointVolume)Activate(deviceId, typeof(IAudioEndpointVolume).GUID);
+
+    private object Activate(string deviceId, Guid iid)
+    {
+        Check(Enumerator.GetDevice(deviceId, out var device));
+        Check(device.Activate(ref iid, CLSCTX_ALL, 0, out var obj));
+        return obj;
+    }
+
+    private static string Id(IMMDevice device)
+    {
+        Check(device.GetId(out var id));
+        return id;
+    }
+
+    private static string FriendlyName(IMMDevice device)
+    {
+        Check(device.OpenPropertyStore(STGM_READ, out var store));
+        var key = PKEY_Device_FriendlyName;
+        Check(store.GetValue(ref key, out var value));
+        try
+        {
+            return value.vt == VT_LPWSTR ? Marshal.PtrToStringUni(value.pointer) ?? "" : "";
+        }
+        finally { PropVariantClear(ref value); }
+    }
+
+    private static void Check(int hr)
+    {
+        if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+    }
+
+    // --- stale i deklaracje COM ---
+
+    private const int DEVICE_STATE_ACTIVE = 0x1;
+    private const int CLSCTX_ALL = 0x17;
+    private const int STGM_READ = 0;
+    private const int S_OK = 0;
+    private const int E_NOTFOUND = unchecked((int)0x80070490);
+    private const int AudioSessionStateExpired = 2;
+    private const ushort VT_LPWSTR = 31;
+
+    private static readonly PROPERTYKEY PKEY_Device_FriendlyName =
+        new() { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROPERTYKEY
+    {
+        public Guid fmtid;
+        public uint pid;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROPVARIANT
+    {
+        public ushort vt;
+        public ushort reserved1, reserved2, reserved3;
+        public nint pointer;
+        public nint extra; // 24 B na x64
+    }
+
+    [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PROPVARIANT value);
+
+    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+    private class MMDeviceEnumeratorClass;
+
+    // CPolicyConfigClient - nieudokumentowany, uzywany przez Panel dzwieku (od Windows 7)
+    [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")]
+    private class PolicyConfigClass;
+
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceEnumerator
+    {
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
+        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
+        [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int Item(uint index, out IMMDevice device);
+    }
+
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDevice
+    {
+        [PreserveSig] int Activate(ref Guid iid, int clsCtx, nint activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+        [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore store);
+        [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+    }
+
+    [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore
+    {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int GetAt(uint index, out PROPERTYKEY key);
+        [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT value);
+    }
+
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioEndpointVolume
+    {
+        [PreserveSig] int RegisterControlChangeNotify(nint notify);
+        [PreserveSig] int UnregisterControlChangeNotify(nint notify);
+        [PreserveSig] int GetChannelCount(out uint count);
+        [PreserveSig] int SetMasterVolumeLevel(float levelDb, nint context);
+        [PreserveSig] int SetMasterVolumeLevelScalar(float level, nint context);
+        [PreserveSig] int GetMasterVolumeLevel(out float levelDb);
+        [PreserveSig] int GetMasterVolumeLevelScalar(out float level);
+        [PreserveSig] int SetChannelVolumeLevel(uint channel, float levelDb, nint context);
+        [PreserveSig] int SetChannelVolumeLevelScalar(uint channel, float level, nint context);
+        [PreserveSig] int GetChannelVolumeLevel(uint channel, out float levelDb);
+        [PreserveSig] int GetChannelVolumeLevelScalar(uint channel, out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, nint context);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionManager2
+    {
+        [PreserveSig] int GetAudioSessionControl(nint sessionGuid, uint flags, out nint control);
+        [PreserveSig] int GetSimpleAudioVolume(nint sessionGuid, uint flags, out nint volume);
+        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator sessions);
+    }
+
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionEnumerator
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int GetSession(int index, [MarshalAs(UnmanagedType.IUnknown)] out object session);
+    }
+
+    [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionControl2
+    {
+        // IAudioSessionControl
+        [PreserveSig] int GetState(out int state);
+        [PreserveSig] int GetDisplayName(out nint name);
+        [PreserveSig] int SetDisplayName(nint name, nint context);
+        [PreserveSig] int GetIconPath(out nint path);
+        [PreserveSig] int SetIconPath(nint path, nint context);
+        [PreserveSig] int GetGroupingParam(out Guid param);
+        [PreserveSig] int SetGroupingParam(nint param, nint context);
+        [PreserveSig] int RegisterAudioSessionNotification(nint client);
+        [PreserveSig] int UnregisterAudioSessionNotification(nint client);
+        // IAudioSessionControl2
+        [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetProcessId(out uint pid);
+        [PreserveSig] int IsSystemSoundsSession();
+    }
+
+    [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ISimpleAudioVolume
+    {
+        [PreserveSig] int SetMasterVolume(float level, nint context);
+        [PreserveSig] int GetMasterVolume(out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, nint context);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+
+    // Kolejnosc metod = vtable; uzywana tylko SetDefaultEndpoint
+    [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPolicyConfig
+    {
+        [PreserveSig] int GetMixFormat();
+        [PreserveSig] int GetDeviceFormat();
+        [PreserveSig] int ResetDeviceFormat();
+        [PreserveSig] int SetDeviceFormat();
+        [PreserveSig] int GetProcessingPeriod();
+        [PreserveSig] int SetProcessingPeriod();
+        [PreserveSig] int GetShareMode();
+        [PreserveSig] int SetShareMode();
+        [PreserveSig] int GetPropertyValue();
+        [PreserveSig] int SetPropertyValue();
+        [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string deviceId, int role);
+    }
+}

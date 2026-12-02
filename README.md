@@ -39,8 +39,12 @@ powershell -ExecutionPolicy Bypass -File deploy.ps1
 | `github` | strona repozytorium (`origin`), a gdy go brak — github.com |
 | `build-test` | `dotnet build && dotnet test` w terminalu |
 | `lock` / `desktop` / `screens-off` / `sleep` / `restart` | blokada / pulpit / wygaszenie ekranów / uśpienie (nie hibernacja) / restart |
+| `mic` | wycisza / włącza mikrofon Fifine (urządzenie z `audio.microphone`, nie domyślne) |
+| `output` | domyślne wyjście: słuchawki Arctis ↔ głośniki GS3 (tylko role Console i Multimedia — urządzenie komunikacji Discorda zostaje) |
+| `volume <cel> <±n>` | głośność o n × `audio.stepPercent` (2 %); cel: `master`, `spotify`, `discord`, `foreground` (aplikacja na wierzchu) |
+| `mute <cel>` | wyciszenie celu (jak wyżej) |
 | `shortcuts` | tworzy skróty `.lnk` dla wszystkich komend |
-| `diag` | raport: konfiguracja, czy ścieżki istnieją, widoczne okna |
+| `diag` | raport: konfiguracja, czy ścieżki istnieją, urządzenia audio z rolami, sesje audio, widoczne okna |
 
 Kody wyjścia: `0` OK, `1` błąd wykonania, `2` złe użycie albo błędny `config.json`. Szczegóły zawsze w `log.txt` — program nigdy nie pokazuje okien z błędami (nie kradnie fokusu w grze).
 
