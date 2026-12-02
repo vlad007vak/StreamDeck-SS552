@@ -1,4 +1,9 @@
+using System.Text;
+
 namespace Ss552.Core;
+
+/// <summary>Bledne uzycie (komenda, argument, nazwa) -> kod Usage.</summary>
+public sealed class UsageException(string message) : Exception(message);
 
 /// <summary>Wejscie CLI: ss552.exe &lt;komenda&gt; [argumenty] (SPEC 1.3).</summary>
 public sealed class App(IPlatform platform, AppPaths paths, string? exePath = null)
@@ -7,5 +12,174 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
     public const int Error = 1;
     public const int Usage = 2;
 
-    public int Run(string[] args) => throw new NotImplementedException();
+    private readonly FileLog log = new(paths.LogFile);
+
+    public int Run(string[] args)
+    {
+        try
+        {
+            if (args.Length == 0) throw new UsageException("brak komendy; uzycie: ss552.exe <komenda> [argumenty]");
+            var config = ConfigLoader.Load(paths.ConfigFile);
+            Execute(args[0].ToLowerInvariant(), args[1..], config);
+            return Ok;
+        }
+        catch (Exception e) when (e is UsageException or ConfigException)
+        {
+            log.Error(e.Message);
+            return Usage;
+        }
+        catch (Exception e)
+        {
+            log.Error($"{string.Join(' ', args)}: {e.GetType().Name}: {e.Message}");
+            return Error;
+        }
+    }
+
+    private void Execute(string command, string[] rest, Ss552Config c)
+    {
+        switch (command)
+        {
+            case "app": RunApp(c, Arg(rest, "app <nazwa>")); break;
+            case "open": Open(c, Arg(rest, "open <klucz>")); break;
+            case "vs": Vs(c); break;
+            case "vscode": platform.Start(new StartSpec(c.VsCode, Cmd.Quote(ProjectDir(c)))); break;
+            case "terminal": Terminal(c, ""); break;
+            case "claude-code": Terminal(c, Cmd.Quote(c.ClaudeCode)); break;
+            case "git-status": Terminal(c, "cmd /k \"git fetch && git status\""); break;
+            case "git-pull": Terminal(c, "cmd /k \"git pull --ff-only\""); break; // nigdy bez --ff-only
+            case "build-test": Terminal(c, "cmd /k \"dotnet build && dotnet test\""); break;
+            case "github": Github(c); break;
+            case "lock": platform.LockWorkStation(); break;
+            case "desktop": platform.ToggleDesktop(); break;
+            case "screens-off":
+                platform.Wait(TimeSpan.FromSeconds(1)); // puszczenie klawisza nie budzi ekranow
+                platform.MonitorsOff();
+                break;
+            case "sleep": platform.Suspend(hibernate: false); break;
+            case "restart": platform.Start(new StartSpec("shutdown.exe", "/r /t 0", Hidden: true)); break;
+            case "shortcuts": Shortcuts(); break;
+            case "diag": Diag(c); break;
+            default: throw new UsageException("nieznana komenda: " + command);
+        }
+    }
+
+    private static string Arg(string[] rest, string usage) =>
+        rest.Length > 0 && rest[0].Length > 0 ? rest[0] : throw new UsageException("brak argumentu; uzycie: " + usage);
+
+    private static string ProjectDir(Ss552Config c) =>
+        Directory.Exists(c.Project) ? c.Project : throw new DirectoryNotFoundException("folder projektu nie istnieje: " + c.Project);
+
+    private static string ProcessName(AppEntry e) =>
+        e.Process.Length > 0 ? e.Process : Path.GetFileNameWithoutExtension(e.Path);
+
+    private void RunApp(Ss552Config c, string name)
+    {
+        if (!c.Apps.TryGetValue(name, out var app)) throw new UsageException("nieznana aplikacja: " + name);
+        var process = ProcessName(app);
+        var window = platform.GetVisibleWindows()
+            .FirstOrDefault(w => string.Equals(w.ProcessName, process, StringComparison.OrdinalIgnoreCase));
+        if (window is not null)
+            platform.Activate(window);
+        else
+            platform.Start(new StartSpec(app.Path, app.Arguments, UseShell: true)); // z zasobnika: druga instancja pokazuje okno
+    }
+
+    private void Open(Ss552Config c, string key)
+    {
+        if (!c.Links.TryGetValue(key, out var target)) throw new UsageException("nieznany klucz open: " + key);
+        if (Path.IsPathFullyQualified(target) && !Directory.Exists(target) && !File.Exists(target))
+            throw new DirectoryNotFoundException("nie istnieje: " + target);
+        platform.ShellOpen(target);
+    }
+
+    private void Vs(Ss552Config c)
+    {
+        var dir = ProjectDir(c);
+        var solution = Solutions.Pick(dir, out var warning);
+        if (warning is not null) log.Warn(warning);
+        if (solution is not null)
+        {
+            var name = Path.GetFileNameWithoutExtension(solution);
+            var window = platform.GetVisibleWindows().FirstOrDefault(w =>
+                string.Equals(w.ProcessName, "devenv", StringComparison.OrdinalIgnoreCase)
+                && (string.Equals(w.Title, name, StringComparison.OrdinalIgnoreCase)
+                    || w.Title.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase)));
+            if (window is not null)
+            {
+                platform.Activate(window);
+                return;
+            }
+        }
+        platform.Start(new StartSpec(c.VisualStudio, Cmd.Quote(solution ?? dir)));
+    }
+
+    private void Terminal(Ss552Config c, string command)
+    {
+        var args = "-d " + Cmd.Quote(ProjectDir(c));
+        platform.Start(new StartSpec(c.Terminal, command.Length > 0 ? args + " " + command : args));
+    }
+
+    private void Github(Ss552Config c)
+    {
+        string? url = null;
+        try
+        {
+            var r = platform.RunHidden("git", "remote get-url origin", ProjectDir(c), TimeSpan.FromSeconds(5));
+            if (r.ExitCode == 0) url = GitRemote.ToWebUrl(r.Output);
+            else log.Warn("github: brak origin, otwieram github.com");
+        }
+        catch (Exception e)
+        {
+            log.Warn($"github: {e.Message}; otwieram github.com");
+        }
+        platform.ShellOpen(url ?? "https://github.com");
+    }
+
+    private void Shortcuts()
+    {
+        var exe = exePath ?? throw new InvalidOperationException("nieznana sciezka ss552.exe");
+        Directory.CreateDirectory(paths.ShortcutsDir);
+        // tylko wlasne nazwy z katalogu; obce pliki w folderze zostaja
+        foreach (var s in ShortcutCatalog.Build(exe, paths.ShortcutsDir)) platform.CreateShortcut(s);
+    }
+
+    private void Diag(Ss552Config c)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"SS-552 diag {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"exe:    {exePath}");
+        sb.AppendLine($"config: {paths.ConfigFile}");
+        sb.AppendLine($"log:    {paths.LogFile}");
+        sb.AppendLine();
+        sb.AppendLine($"project      {State(c.Project)}  {c.Project}");
+        sb.AppendLine($"visualStudio {State(c.VisualStudio)}  {c.VisualStudio}");
+        sb.AppendLine($"vsCode       {State(c.VsCode)}  {c.VsCode}");
+        sb.AppendLine($"terminal     {State(c.Terminal)}  {c.Terminal}");
+        sb.AppendLine($"claudeCode   {State(c.ClaudeCode)}  {c.ClaudeCode}");
+
+        var windows = platform.GetVisibleWindows();
+        sb.AppendLine().AppendLine("apps (stan sciezki, widoczne okno procesu):");
+        foreach (var (name, app) in c.Apps.OrderBy(a => a.Key))
+        {
+            var process = ProcessName(app);
+            var hasWindow = windows.Any(w => string.Equals(w.ProcessName, process, StringComparison.OrdinalIgnoreCase));
+            sb.AppendLine($"  {name,-10} {State(app.Path)}  okno:{(hasWindow ? "tak" : "nie")}  [{process}]  {app.Path} {app.Arguments}");
+        }
+
+        sb.AppendLine().AppendLine("links:");
+        foreach (var (key, target) in c.Links.OrderBy(l => l.Key))
+            sb.AppendLine($"  {key,-10} {State(target)}  {target}");
+
+        sb.AppendLine().AppendLine("widoczne okna:");
+        foreach (var w in windows) sb.AppendLine($"  {w.ProcessName,-20} pid {w.ProcessId,-6} {w.Title}");
+
+        Directory.CreateDirectory(paths.Directory);
+        File.WriteAllText(paths.DiagFile, sb.ToString());
+        platform.ShellOpen(paths.DiagFile);
+    }
+
+    // OK / BRAK dla sciezek; adresy, URI i nazwy z PATH bez sprawdzania
+    private static string State(string target) =>
+        !Path.IsPathFullyQualified(target) ? "--  "
+        : File.Exists(target) || Directory.Exists(target) ? "OK  " : "BRAK";
 }

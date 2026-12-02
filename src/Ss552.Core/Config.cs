@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
 namespace Ss552.Core;
 
 public sealed class Ss552Config
@@ -86,9 +89,91 @@ public static class ConfigLoader
         }
         """;
 
+    private static readonly JsonDocumentOptions DocOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    private static readonly JsonSerializerOptions SerOptions = new() { PropertyNameCaseInsensitive = true };
+
     /// <summary>Wczytuje plik; brak pliku -> tworzy go z szablonu. Istniejacego pliku nigdy nie zmienia.</summary>
-    public static Ss552Config Load(string path) => throw new NotImplementedException();
+    public static Ss552Config Load(string path)
+    {
+        if (!File.Exists(path))
+        {
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+            try
+            {
+                // CreateNew: dwa rownoczesne pierwsze uruchomienia nie nadpisza sie nawzajem
+                using var f = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+                using var w = new StreamWriter(f);
+                w.Write(Template);
+            }
+            catch (IOException) when (File.Exists(path)) { }
+        }
+        return Parse(File.ReadAllText(path));
+    }
 
     /// <summary>Szablon + JSON uzytkownika (klucze uzytkownika wygrywaja).</summary>
-    public static Ss552Config Parse(string userJson) => throw new NotImplementedException();
+    public static Ss552Config Parse(string userJson)
+    {
+        var merged = (JsonObject)JsonNode.Parse(Template, documentOptions: DocOptions)!;
+        Ss552Config? cfg;
+        try
+        {
+            if (JsonNode.Parse(userJson, documentOptions: DocOptions) is not JsonObject user)
+                throw new ConfigException("config.json: oczekiwano obiektu { ... }");
+            Merge(merged, user);
+            cfg = merged.Deserialize<Ss552Config>(SerOptions);
+        }
+        catch (JsonException e) when (e.Path is { Length: > 1 })
+        {
+            throw new ConfigException($"config.json: zly typ wartosci w {e.Path}");
+        }
+        catch (JsonException e)
+        {
+            var msg = e.Message;
+            var cut = msg.IndexOf(" LineNumber:", StringComparison.Ordinal);
+            if (cut > 0) msg = msg[..cut];
+            throw new ConfigException($"config.json, linia {(e.LineNumber ?? 0) + 1}, kolumna {(e.BytePositionInLine ?? 0) + 1}: {msg}");
+        }
+        catch (ArgumentException e)
+        {
+            throw new ConfigException("config.json: " + e.Message);
+        }
+        if (cfg is null) throw new ConfigException("config.json: pusty");
+
+        cfg.Project = Expand(cfg.Project);
+        cfg.VisualStudio = Expand(cfg.VisualStudio);
+        cfg.VsCode = Expand(cfg.VsCode);
+        cfg.Terminal = Expand(cfg.Terminal);
+        cfg.ClaudeCode = Expand(cfg.ClaudeCode);
+        cfg.Apps = new Dictionary<string, AppEntry>(cfg.Apps ?? [], StringComparer.OrdinalIgnoreCase);
+        foreach (var app in cfg.Apps.Values) app.Path = Expand(app.Path);
+        cfg.Links = (cfg.Links ?? []).ToDictionary(
+            l => l.Key,
+            l => l.Value.Contains("://", StringComparison.Ordinal) ? l.Value : Expand(l.Value), // URI z %3A zostaje
+            StringComparer.OrdinalIgnoreCase);
+        cfg.Audio ??= new AudioConfig();
+        return cfg;
+    }
+
+    private static string Expand(string? value) => Environment.ExpandEnvironmentVariables(value ?? "");
+
+    // Glebokie scalanie bez wielkosci liter; null u uzytkownika = wartosc z szablonu
+    private static void Merge(JsonObject target, JsonObject source)
+    {
+        foreach (var (key, value) in source)
+        {
+            if (value is null) continue;
+            var existing = target.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
+            if (existing.Key is not null && existing.Value is JsonObject to && value is JsonObject from)
+            {
+                Merge(to, from);
+                continue;
+            }
+            target[existing.Key ?? key] = value.DeepClone();
+        }
+    }
 }
