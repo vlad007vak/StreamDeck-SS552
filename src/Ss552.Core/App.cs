@@ -57,11 +57,18 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
                 break;
             case "sleep": platform.Suspend(hibernate: false); break;
             case "restart": platform.Start(new StartSpec("shutdown.exe", "/r /t 0", Hidden: true)); break;
+            case "mic": Audio(c).Mic(); break;
+            case "output": Audio(c).Output(); break;
+            case "volume": Audio(c).Volume(Arg(rest, "volume <cel> <n>").ToLowerInvariant(), Arg(rest[1..], "volume <cel> <n>")); break;
+            case "mute": Audio(c).Mute(Arg(rest, "mute <cel>").ToLowerInvariant()); break;
             case "shortcuts": Shortcuts(); break;
             case "diag": Diag(c); break;
             default: throw new UsageException("nieznana komenda: " + command);
         }
     }
+
+    private AudioCommands Audio(Ss552Config c) =>
+        new(platform, audio ?? throw new InvalidOperationException("audio niedostepne"), c.Audio, log);
 
     private static string Arg(string[] rest, string usage) =>
         rest.Length > 0 && rest[0].Length > 0 ? rest[0] : throw new UsageException("brak argumentu; uzycie: " + usage);
@@ -170,12 +177,44 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
         foreach (var (key, target) in c.Links.OrderBy(l => l.Key))
             sb.AppendLine($"  {key,-10} {State(target)}  {target}");
 
+        if (audio is not null) DiagAudio(sb, windows);
+
         sb.AppendLine().AppendLine("widoczne okna:");
         foreach (var w in windows) sb.AppendLine($"  {w.ProcessName,-20} pid {w.ProcessId,-6} {w.Title}");
 
         Directory.CreateDirectory(paths.Directory);
         File.WriteAllText(paths.DiagFile, sb.ToString());
         platform.ShellOpen(paths.DiagFile);
+    }
+
+    private void DiagAudio(StringBuilder sb, IReadOnlyList<WindowInfo> windows)
+    {
+        try
+        {
+            foreach (var flow in new[] { Flow.Render, Flow.Capture })
+            {
+                var defaults = Enum.GetValues<Role>().ToDictionary(r => r, r => audio!.GetDefaultId(flow, r));
+                sb.AppendLine().AppendLine(flow == Flow.Render
+                    ? "audio - wyjscia (C = Console, M = Multimedia, K = Communications):"
+                    : "audio - nagrywanie (C = Console, M = Multimedia, K = Communications):");
+                foreach (var d in audio!.GetDevices(flow))
+                {
+                    var roles = string.Concat(Enum.GetValues<Role>().Select(r =>
+                        defaults[r] != d.Id ? '-' : r switch { Role.Console => 'C', Role.Multimedia => 'M', _ => 'K' }));
+                    sb.AppendLine($"  [{roles}] {audio.GetVolume(d.Id) * 100,3:0}%  wycisz:{(audio.GetMute(d.Id) ? "tak" : "nie")}  {d.Name}");
+                }
+            }
+
+            var names = platform.GetProcesses().GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Name);
+            var devices = audio!.GetDevices(Flow.Render).ToDictionary(d => d.Id, d => d.Name);
+            sb.AppendLine().AppendLine("sesje audio:");
+            foreach (var s in audio.GetSessions())
+                sb.AppendLine($"  {names.GetValueOrDefault(s.ProcessId, "?"),-30} pid {s.ProcessId,-6} {s.Volume * 100,3:0}%  wycisz:{(s.Muted ? "tak" : "nie")}  {devices.GetValueOrDefault(s.DeviceId, s.DeviceId)}");
+        }
+        catch (Exception e)
+        {
+            sb.AppendLine("audio: blad " + e.Message);
+        }
     }
 
     // OK / BRAK dla sciezek; adresy, URI i nazwy z PATH bez sprawdzania

@@ -30,5 +30,16 @@ public interface IAudio
 public static class AudioDevices
 {
     /// <summary>Urzadzenie, ktorego nazwa zawiera fragment (bez wielkosci liter); brak -> null; kilka -> wyjatek.</summary>
-    public static AudioDevice? Find(IReadOnlyList<AudioDevice> devices, string fragment) => throw new NotImplementedException();
+    public static AudioDevice? Find(IReadOnlyList<AudioDevice> devices, string fragment)
+    {
+        if (string.IsNullOrWhiteSpace(fragment)) return null;
+        var hits = devices.Where(d => d.Name.Contains(fragment.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        return hits.Count switch
+        {
+            0 => null,
+            1 => hits[0],
+            _ => throw new InvalidOperationException(
+                $"niejednoznaczna nazwa \"{fragment}\": {string.Join(" | ", hits.Select(h => h.Name))}"),
+        };
+    }
 }

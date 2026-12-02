@@ -91,6 +91,32 @@ public class K2_04_Foreground
     }
 
     [Fact]
+    public void ExplorerNaWierzchu_NieRuszaPotomkow()
+    {
+        // pulpit / pasek zadan: "potomkowie explorera" to prawie wszystkie programy
+        using var env = Drzewo();
+        env.P.ForegroundPid = 10;
+        env.A.AddSession("tab", 101, Stanowisko.Gs3, 0.5f);
+
+        Assert.Equal(App.Error, env.Run("volume", "foreground", "+1"));
+
+        Assert.Empty(env.A.Writes);
+    }
+
+    [Fact]
+    public void BrakOknaNaWierzchu_Pid0_Blad()
+    {
+        using var env = Drzewo();
+        env.Proces(4, "System", parent: 0);
+        env.P.ForegroundPid = 0;
+        env.A.AddSession("tab", 101, Stanowisko.Gs3, 0.5f);
+
+        Assert.Equal(App.Error, env.Run("volume", "foreground", "+1"));
+
+        Assert.Empty(env.A.Writes);
+    }
+
+    [Fact]
     public void CyklRodzicow_NieZawiesza()
     {
         using var env = Stanowisko.Env();

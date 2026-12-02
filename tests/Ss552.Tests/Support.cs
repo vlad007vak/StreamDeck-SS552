@@ -118,7 +118,7 @@ internal sealed class FakeAudio : IAudio
 
     public void SetVolume(string deviceId, float level)
     {
-        Writes.Add($"SetVolume:{deviceId}:{level:0.00}");
+        Writes.Add(FormattableString.Invariant($"SetVolume:{deviceId}:{level:0.00}"));
         Volume[deviceId] = level;
     }
 
@@ -126,7 +126,7 @@ internal sealed class FakeAudio : IAudio
 
     public void SetSessionVolume(string key, float level)
     {
-        Writes.Add($"SetSessionVolume:{key}:{level:0.00}");
+        Writes.Add(FormattableString.Invariant($"SetSessionVolume:{key}:{level:0.00}"));
         var i = Sessions.FindIndex(s => s.Key == key);
         Sessions[i] = Sessions[i] with { Volume = level };
     }
