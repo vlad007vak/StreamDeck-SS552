@@ -32,9 +32,13 @@
 - Проверено Claude на ПК (обратимо, туда-обратно, итог = исходное): `deploy`, `shortcuts`, `diag`, коды ошибок, `mic`, `output` (роль Communications не менялась), `mute discord`, `volume spotify/master`. Запуск ~110 мс.
 - Реальные устройства: выход Console/Multimedia = «Speakers (Sound Blaster GS3)», Communications = «Headphones (Arctis Nova 7 Gen 2)», микрофон по умолчанию = Fifine.
 - **Не проверено руками (жду меня):** R1.1–R1.7 (каждая команда; нет мигания консоли; окна из трея; вывод окна поверх другой программы; `sleep` = сон, не гибернация; `screens-off`; `vs` дважды), R2.1–R2.3 (звук реально переключается и Discord остаётся на Arctis; диод AM8 на `mic`; `foreground` в играх). Опасные команды (lock/sleep/restart/screens-off/desktop) Claude сам не запускал.
-- Стримдек ещё не подключён; Stream Station 3.10 установлена.
+- **SS-552 подключён (2026-12-03), Stream Station 3.10 запущена** (`C:\Program Files (x86)\Redragon Stream Station\Redragon Stream Station.exe`). В USB дека — скорее всего `VID_0200&PID_3001` (HID vendor-defined + клавиатура; подтвердить в зонде).
+- Плагины Stream Station лежат в `%APPDATA%\HotSpot\StreamDock\plugins\`. Уже стоят чужие: `com.hotspot.streamdock.discord`, `com.hotspot.streamdock.memo`, `com.mirabox.streamdock.{calendar,switchAudio,time,weather}` — **не трогать** (SPEC §5); посмотреть только на чтение, особенно Discord (может покрывать часть кнопок Discord) и их `manifest.json` как образец.
+- Ветка `feature/plugin` создана от `main` (в ней только этот файл).
 
-## Следующий шаг
-- **Часть 3 — плагин Stream Station** (когда я подключу SS-552 и запущу Stream Station): ветка `feature/plugin` от `main`. Начать с E3.0 — зонд событий (какие события реально шлёт SS-552: keyDown/keyUp, dialRotate/dialDown, touchTap, есть ли свайп/long press). Плагин = тот же `ss552.exe` в режиме плагина (WebSocket, `CodePathWin`), без Node.js. По §11: SPEC части 3 уточнить по итогам зонда → тесты K3.x красные → код.
+## Следующий шаг — часть 3 (плагин Stream Station), ветка `feature/plugin`
+1. **E3.0 зонд** (до тестов): минимальный плагин-зонд, который пишет в лог все события от SS-552 — keyDown/keyUp, dialRotate (ticks)/dialDown/dialUp, touchTap (есть ли `hold`), свайп, long press; плюс что реально отображается через setImage/setTitle/setFeedback. Установка в `%APPDATA%\HotSpot\StreamDock\plugins\` — новой папкой, перезапуск Stream Station — с моего «да». Я нажимаю кнопки, крутилки и полоску по списку.
+2. По итогам зонда — уточнить SPEC части 3 (K3.x) → показать мне → тесты K3.x красные → код → мои ручные проверки → слияние.
+3. Плагин = тот же `ss552.exe` в режиме плагина (WebSocket, `CodePathWin`), без Node.js; команды частей 1–2 вызываются внутри процесса (не через ярлыки).
 - Для `WindowsAudio` в долгоживущем плагине — освобождать COM-объекты (сейчас помечено `shortcut:` в коде).
 - Замер Cooler Boost (E7.0) — в любой момент, когда я у ПК (UAC жму я).
