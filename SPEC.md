@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3: sonda E3.0 zrobiona, SPEC części 3 (§3.0–3.7) 2026-12-03 — czeka na „ok”** (gałąź `feature/plugin`).
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 (2026-12-04): SPEC zatwierdzony, K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅ — czeka na „ok” do scalenia** (gałąź `feature/plugin`).
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -290,6 +290,8 @@ Sonda: `tools/sonda` (jednorazowy plugin C#, log `%APPDATA%\StreamDeckSS552\sond
 - **R3.3** Pokrętło master: ±2 %/ząbek, szybki obrót bez narastającego opóźnienia; naciśnięcie = mute (Discord zostaje na Arctis).
 - **R3.4** Błędna konfiguracja (np. nieistniejący folder projektu + `vs`) → `showAlert` na przycisku.
 - **R3.5** Restart Stream Station → plugin startuje (jeden proces); zabity proces `ss552` → host uruchamia go ponownie (D12) — jeśli nie, wracam z wariantami.
+
+**Wynik (2026-12-04, z Wladem):** R3.1 ✅ (kategoria w obu zakładkach); R3.2 ✅ (jeden proces przez wszystkie naciśnięcia); R3.3 ✅; R3.4 ✅ (`vs` przy nieistniejącym folderze → ⚠; config przywrócony z kopii); R3.5 ✅ (zabity proces → nowy po ~1 s; restart Stream Station → jeden proces). Obserwacja: przy wyjściu Stream Station kończy proces pluginu bez zamykania WebSocketu — wpisu „koniec” w logu nie ma (D17 bez skutków praktycznych).
 
 ## 3.7 Ryzyka części 3
 - Host nie uruchomi ponownie zabitego / zakończonego pluginu → R3.5; wtedy ponowne łączenie na tym samym porcie.
