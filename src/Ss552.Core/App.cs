@@ -19,6 +19,8 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
         try
         {
             if (args.Length == 0) throw new UsageException("brak komendy; uzycie: ss552.exe <komenda> [argumenty]");
+            // tryb pluginu: kazde zdarzenie -> Run(komenda) w tym samym procesie (D12)
+            if (PluginArgs.IsPluginMode(args)) return new PluginHost(Run, log).RunAsync(PluginArgs.Parse(args)).GetAwaiter().GetResult();
             var config = ConfigLoader.Load(paths.ConfigFile);
             Execute(args[0].ToLowerInvariant(), args[1..], config);
             return Ok;
@@ -63,6 +65,7 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
             case "mute": Audio(c).Mute(Arg(rest, "mute <cel>").ToLowerInvariant()); break;
             case "shortcuts": Shortcuts(); break;
             case "diag": Diag(c); break;
+            case "plugin-manifest": PluginManifest.Write(Arg(rest, "plugin-manifest <folder>")); break;
             default: throw new UsageException("nieznana komenda: " + command);
         }
     }

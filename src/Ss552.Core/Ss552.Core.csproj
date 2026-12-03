@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Ss552.Tests" />
+    <!-- ikona pluginu: PluginManifest.Write kopiuje ja do folderu .sdPlugin -->
+    <EmbeddedResource Include="plugin-icon.png" LogicalName="Ss552.Core.icon.png" />
   </ItemGroup>
 
 </Project>
