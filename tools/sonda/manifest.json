@@ -1,0 +1,52 @@
+{
+  "Actions": [
+    {
+      "Icon": "icon.png",
+      "Name": "Зонд: кнопка",
+      "States": [ { "Image": "key.png" }, { "Image": "key2.png" } ],
+      "Controllers": [ "Keypad" ],
+      "SupportedInMultiActions": false,
+      "Tooltip": "Sonda E3.0: przycisk",
+      "UUID": "local.ss552.sonda.key"
+    },
+    {
+      "Icon": "icon.png",
+      "Name": "Зонд: крутилка",
+      "States": [ { "Image": "key.png" } ],
+      "Controllers": [ "Knob" ],
+      "SupportedInMultiActions": false,
+      "Tooltip": "Sonda E3.0: pokretlo",
+      "UUID": "local.ss552.sonda.knob"
+    },
+    {
+      "Icon": "icon.png",
+      "Name": "Зонд: Information",
+      "States": [ { "Image": "key.png" } ],
+      "Controllers": [ "Information" ],
+      "SupportedInMultiActions": false,
+      "Tooltip": "Sonda E3.0: kontroler Information",
+      "UUID": "local.ss552.sonda.info"
+    },
+    {
+      "Icon": "icon.png",
+      "Name": "Зонд: SecondaryScreen",
+      "States": [ { "Image": "key.png" } ],
+      "Controllers": [ "SecondaryScreen" ],
+      "SupportedInMultiActions": false,
+      "Tooltip": "Sonda E3.0: kontroler SecondaryScreen",
+      "UUID": "local.ss552.sonda.screen"
+    }
+  ],
+  "SDKVersion": 1,
+  "Author": "local",
+  "Category": "SS552 Зонд",
+  "CategoryIcon": "icon.png",
+  "CodePath": "sonda.exe",
+  "CodePathWin": "sonda.exe",
+  "Description": "Sonda E3.0: loguje zdarzenia SS-552 do %APPDATA%\\StreamDeckSS552\\sonda.log",
+  "Name": "SS552 Зонд",
+  "Icon": "icon.png",
+  "Version": "0.1",
+  "OS": [ { "Platform": "windows", "MinimumVersion": "10" } ],
+  "Software": { "MinimumVersion": "2.9" }
+}
