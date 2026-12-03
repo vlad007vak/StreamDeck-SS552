@@ -8,6 +8,8 @@ public sealed record AppPaths(string Directory)
     public string ShortcutsDir => Path.Combine(Directory, "skroty");
     public string DiagFile => Path.Combine(Directory, "diag.txt");
 
-    public static AppPaths Default => new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "StreamDeckSS552"));
+    // SS552_DATA: tylko test artefaktu (K3.10), zeby exe nie pisal do prawdziwego logu
+    public static AppPaths Default => new(Environment.GetEnvironmentVariable("SS552_DATA") is { Length: > 0 } dir
+        ? dir
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "StreamDeckSS552"));
 }

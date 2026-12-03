@@ -6,7 +6,7 @@ namespace Ss552.Tests;
 public class K1_10_Artefakt
 {
     // Zbudowany ss552.exe tej samej konfiguracji (Debug/Release) co testy
-    private static string ExePath()
+    internal static string ExePath()
     {
         var bin = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         var konfiguracja = bin.Parent!.Name;
