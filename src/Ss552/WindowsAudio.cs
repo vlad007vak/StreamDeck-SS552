@@ -4,11 +4,11 @@ using Ss552.Core;
 namespace Ss552;
 
 /// <summary>Core Audio przez COM (bez modulow PowerShell). Poziomy 0..1.</summary>
-// shortcut: obiekty COM nie sa zwalniane recznie - proces CLI zyje ulamek sekundy; w pluginie (czesc 3) dodac Release
+// Kazdy obiekt COM zwalniany od razu: w trybie pluginu proces zyje godzinami (D15)
 internal sealed class WindowsAudio : IAudio
 {
-    private IMMDeviceEnumerator? enumerator;
-    private readonly Dictionary<string, ISimpleAudioVolume> sessionVolumes = [];
+    private IMMDeviceEnumerator? enumerator; // jeden na proces, nie zwalniany
+    private readonly Dictionary<string, ISimpleAudioVolume> sessionVolumes = []; // zyja do nastepnego GetSessions
 
     // leniwie: komendy bez dzwieku nie tworza COM
     private IMMDeviceEnumerator Enumerator => enumerator ??= (IMMDeviceEnumerator)new MMDeviceEnumeratorClass();
@@ -16,22 +16,31 @@ internal sealed class WindowsAudio : IAudio
     public IReadOnlyList<AudioDevice> GetDevices(Flow flow)
     {
         Check(Enumerator.EnumAudioEndpoints((int)flow, DEVICE_STATE_ACTIVE, out var collection));
-        Check(collection.GetCount(out var count));
-        var list = new List<AudioDevice>();
-        for (uint i = 0; i < count; i++)
+        try
         {
-            Check(collection.Item(i, out var device));
-            list.Add(new AudioDevice(Id(device), FriendlyName(device)));
+            Check(collection.GetCount(out var count));
+            var list = new List<AudioDevice>();
+            for (uint i = 0; i < count; i++)
+            {
+                Check(collection.Item(i, out var device));
+                try { list.Add(new AudioDevice(Id(device), FriendlyName(device))); }
+                finally { Release(device); }
+            }
+            return list;
         }
-        return list;
+        finally { Release(collection); }
     }
 
     public string? GetDefaultId(Flow flow, Role role)
     {
         var hr = Enumerator.GetDefaultAudioEndpoint((int)flow, (int)role, out var device);
-        if (hr == E_NOTFOUND) return null;
-        Check(hr);
-        return Id(device);
+        try
+        {
+            if (hr == E_NOTFOUND) return null;
+            Check(hr);
+            return Id(device);
+        }
+        finally { Release(device); }
     }
 
     public void SetDefault(string deviceId, Role role)
@@ -39,50 +48,71 @@ internal sealed class WindowsAudio : IAudio
         // druga linia obrony SPEC §5: urzadzenie komunikacji (Discord) nigdy nie jest zmieniane
         if (role == Role.Communications) throw new InvalidOperationException("rola Communications jest nienaruszalna");
         var policy = (IPolicyConfig)new PolicyConfigClass();
-        Check(policy.SetDefaultEndpoint(deviceId, (int)role));
+        try { Check(policy.SetDefaultEndpoint(deviceId, (int)role)); }
+        finally { Release(policy); }
     }
 
     public bool GetMute(string deviceId)
     {
-        Check(Endpoint(deviceId).GetMute(out var mute));
+        var mute = false;
+        WithEndpoint(deviceId, e => e.GetMute(out mute));
         return mute;
     }
 
-    public void SetMute(string deviceId, bool mute) => Check(Endpoint(deviceId).SetMute(mute, 0));
+    public void SetMute(string deviceId, bool mute) => WithEndpoint(deviceId, e => e.SetMute(mute, 0));
 
     public float GetVolume(string deviceId)
     {
-        Check(Endpoint(deviceId).GetMasterVolumeLevelScalar(out var level));
+        var level = 0f;
+        WithEndpoint(deviceId, e => e.GetMasterVolumeLevelScalar(out level));
         return level;
     }
 
     public void SetVolume(string deviceId, float level) =>
-        Check(Endpoint(deviceId).SetMasterVolumeLevelScalar(Math.Clamp(level, 0f, 1f), 0));
+        WithEndpoint(deviceId, e => e.SetMasterVolumeLevelScalar(Math.Clamp(level, 0f, 1f), 0));
 
     public IReadOnlyList<AudioSession> GetSessions()
     {
+        // najpierw zwolnic stare: inaczej ten sam obiekt sesji wrocilby w starym RCW
+        foreach (var old in sessionVolumes.Values) Release(old);
         sessionVolumes.Clear();
         var list = new List<AudioSession>();
         foreach (var device in GetDevices(Flow.Render))
         {
             var manager = (IAudioSessionManager2)Activate(device.Id, typeof(IAudioSessionManager2).GUID);
-            Check(manager.GetSessionEnumerator(out var sessions));
-            Check(sessions.GetCount(out var count));
-            for (var i = 0; i < count; i++)
+            IAudioSessionEnumerator? sessions = null;
+            try
             {
-                Check(sessions.GetSession(i, out var session));
-                var control = (IAudioSessionControl2)session;
-                if (control.GetState(out var state) < 0 || state == AudioSessionStateExpired) continue;
-                if (control.IsSystemSoundsSession() == S_OK) continue;
-                control.GetProcessId(out var pid); // AUDCLNT_S_NO_SINGLE_PROCESS to tez sukces
-                Check(control.GetSessionInstanceIdentifier(out var instance));
+                Check(manager.GetSessionEnumerator(out sessions));
+                Check(sessions.GetCount(out var count));
+                for (var i = 0; i < count; i++)
+                {
+                    Check(sessions.GetSession(i, out var session));
+                    var kept = false; // session, control i volume to jeden RCW -> jedno Release
+                    try
+                    {
+                        var control = (IAudioSessionControl2)session;
+                        if (control.GetState(out var state) < 0 || state == AudioSessionStateExpired) continue;
+                        if (control.IsSystemSoundsSession() == S_OK) continue;
+                        control.GetProcessId(out var pid); // AUDCLNT_S_NO_SINGLE_PROCESS to tez sukces
+                        Check(control.GetSessionInstanceIdentifier(out var instance));
 
-                var volume = (ISimpleAudioVolume)session;
-                Check(volume.GetMasterVolume(out var level));
-                Check(volume.GetMute(out var muted));
-                var key = device.Id + "|" + instance;
-                sessionVolumes[key] = volume;
-                list.Add(new AudioSession(key, (int)pid, device.Id, level, muted));
+                        var volume = (ISimpleAudioVolume)session;
+                        Check(volume.GetMasterVolume(out var level));
+                        Check(volume.GetMute(out var muted));
+                        var key = device.Id + "|" + instance;
+                        if (sessionVolumes.Remove(key, out var duplicate)) Release(duplicate);
+                        sessionVolumes[key] = volume;
+                        kept = true;
+                        list.Add(new AudioSession(key, (int)pid, device.Id, level, muted));
+                    }
+                    finally { if (!kept) Release(session); }
+                }
+            }
+            finally
+            {
+                Release(sessions);
+                Release(manager);
             }
         }
         return list;
@@ -99,14 +129,22 @@ internal sealed class WindowsAudio : IAudio
         return sessionVolumes.TryGetValue(key, out var v) ? v : throw new InvalidOperationException("sesja audio zniknela: " + key);
     }
 
-    private IAudioEndpointVolume Endpoint(string deviceId) =>
-        (IAudioEndpointVolume)Activate(deviceId, typeof(IAudioEndpointVolume).GUID);
+    private void WithEndpoint(string deviceId, Func<IAudioEndpointVolume, int> call)
+    {
+        var endpoint = (IAudioEndpointVolume)Activate(deviceId, typeof(IAudioEndpointVolume).GUID);
+        try { Check(call(endpoint)); }
+        finally { Release(endpoint); }
+    }
 
     private object Activate(string deviceId, Guid iid)
     {
         Check(Enumerator.GetDevice(deviceId, out var device));
-        Check(device.Activate(ref iid, CLSCTX_ALL, 0, out var obj));
-        return obj;
+        try
+        {
+            Check(device.Activate(ref iid, CLSCTX_ALL, 0, out var obj));
+            return obj;
+        }
+        finally { Release(device); }
     }
 
     private static string Id(IMMDevice device)
@@ -118,18 +156,28 @@ internal sealed class WindowsAudio : IAudio
     private static string FriendlyName(IMMDevice device)
     {
         Check(device.OpenPropertyStore(STGM_READ, out var store));
-        var key = PKEY_Device_FriendlyName;
-        Check(store.GetValue(ref key, out var value));
         try
         {
-            return value.vt == VT_LPWSTR ? Marshal.PtrToStringUni(value.pointer) ?? "" : "";
+            var key = PKEY_Device_FriendlyName;
+            Check(store.GetValue(ref key, out var value));
+            try
+            {
+                return value.vt == VT_LPWSTR ? Marshal.PtrToStringUni(value.pointer) ?? "" : "";
+            }
+            finally { PropVariantClear(ref value); }
         }
-        finally { PropVariantClear(ref value); }
+        finally { Release(store); }
     }
 
     private static void Check(int hr)
     {
         if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+    }
+
+    // jedno Release na kazde otrzymanie obiektu (nie FinalRelease: RCW bywa wspoldzielony)
+    private static void Release(object? com)
+    {
+        if (com is not null && Marshal.IsComObject(com)) Marshal.ReleaseComObject(com);
     }
 
     // --- stale i deklaracje COM ---
