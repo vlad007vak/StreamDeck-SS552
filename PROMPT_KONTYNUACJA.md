@@ -11,7 +11,7 @@
 
 ## Где что
 - Код и git: `C:\Projects\Stream-deck` (локальный git, ветки `main` и `feature/<część>`).
-- План и спецификация: `SPEC.md` в корне (9 частей, критерии K1.x, K2.x; «Czego nie wolno zmieniać» — §5).
+- План и спецификация: `SPEC.md` в корне (9 частей, критерии K1.x, K2.x, K3.x; итоги зонда — §3.0; «Czego nie wolno zmieniać» — §5).
 - Развёрнутый exe: `%LOCALAPPDATA%\StreamDeckSS552\app\ss552.exe` (ставится `deploy.ps1`: тесты → publish → ярлыки).
 - Конфиг: `%APPDATA%\StreamDeckSS552\config.json`; лог: `log.txt` там же; ярлыки `.lnk`: `skroty\` там же (32 шт.).
 - Описание/статус: `C:\Claude\02_Projekty\StreamDeck-SS552\README.md`; журнал — `C:\Claude\99_Agent\LOG.md`.
@@ -25,20 +25,25 @@
 - SPEC принят. «Сделай всё до 3 части, не спрашивай, делай по своим рекомендациям» (02.12) — поэтому части 1 и 2 слиты в `main` fast-forward после зелёных тестов, без отдельного «ок».
 - По умолчанию: .NET 10, xUnit, окна из трея — повторным запуском программы.
 
-## Состояние (после части 2)
+## Состояние (части 1–2 в `main`, часть 3 в работе)
 - `main` = части 1 и 2. Тесты **187/187** зелёные (`dotnet test Ss552.slnx`; один критерий: `--filter "K=K2.4"`).
 - Часть 1 (ядро + CLI): `app`, `open`, `vs`, `vscode`, `terminal`, `claude-code`, `git-status`, `git-pull`, `github`, `build-test`, `lock`, `desktop`, `screens-off`, `sleep`, `restart`, `shortcuts`, `diag`.
 - Часть 2 (аудио, Core Audio COM + IPolicyConfig): `mic`, `output`, `volume <master|spotify|discord|foreground> <±n>`, `mute <цель>`, `diag` с устройствами и сессиями.
 - Проверено Claude на ПК (обратимо, туда-обратно, итог = исходное): `deploy`, `shortcuts`, `diag`, коды ошибок, `mic`, `output` (роль Communications не менялась), `mute discord`, `volume spotify/master`. Запуск ~110 мс.
 - Реальные устройства: выход Console/Multimedia = «Speakers (Sound Blaster GS3)», Communications = «Headphones (Arctis Nova 7 Gen 2)», микрофон по умолчанию = Fifine.
 - **Не проверено руками (жду меня):** R1.1–R1.7 (каждая команда; нет мигания консоли; окна из трея; вывод окна поверх другой программы; `sleep` = сон, не гибернация; `screens-off`; `vs` дважды), R2.1–R2.3 (звук реально переключается и Discord остаётся на Arctis; диод AM8 на `mic`; `foreground` в играх). Опасные команды (lock/sleep/restart/screens-off/desktop) Claude сам не запускал.
-- **SS-552 подключён (2026-12-03), Stream Station 3.10 запущена** (`C:\Program Files (x86)\Redragon Stream Station\Redragon Stream Station.exe`). В USB дека — скорее всего `VID_0200&PID_3001` (HID vendor-defined + клавиатура; подтвердить в зонде).
-- Плагины Stream Station лежат в `%APPDATA%\HotSpot\StreamDock\plugins\`. Уже стоят чужие: `com.hotspot.streamdock.discord`, `com.hotspot.streamdock.memo`, `com.mirabox.streamdock.{calendar,switchAudio,time,weather}` — **не трогать** (SPEC §5); посмотреть только на чтение, особенно Discord (может покрывать часть кнопок Discord) и их `manifest.json` как образец.
-- Ветка `feature/plugin` создана от `main` (в ней только этот файл).
+- **SS-552 подключён, Stream Station 3.10 запущена** (`C:\Program Files (x86)\Redragon Stream Station\Redragon Stream Station.exe`). Для хоста дека = Mirabox **N4** (`N4V25`), активный профиль — «Пользовательские сайты» (`profiles\U4DQQ02X-….sdProfile`, задаётся в `config\StreamDockConfig.ini`).
+- Чужие плагины в `%APPDATA%\HotSpot\StreamDock\plugins\` (`com.hotspot.streamdock.discord`, `…memo`, `com.mirabox.streamdock.{calendar,switchAudio,time,weather}`) — **не трогать** (SPEC §5). Плагин Discord от Mirabox без авторизации не работает (`Not authenticated`) — deafen остаётся на горячей клавише.
 
-## Следующий шаг — часть 3 (плагин Stream Station), ветка `feature/plugin`
-1. **E3.0 зонд** (до тестов): минимальный плагин-зонд, который пишет в лог все события от SS-552 — keyDown/keyUp, dialRotate (ticks)/dialDown/dialUp, touchTap (есть ли `hold`), свайп, long press; плюс что реально отображается через setImage/setTitle/setFeedback. Установка в `%APPDATA%\HotSpot\StreamDock\plugins\` — новой папкой, перезапуск Stream Station — с моего «да». Я нажимаю кнопки, крутилки и полоску по списку.
-2. По итогам зонда — уточнить SPEC части 3 (K3.x) → показать мне → тесты K3.x красные → код → мои ручные проверки → слияние.
-3. Плагин = тот же `ss552.exe` в режиме плагина (WebSocket, `CodePathWin`), без Node.js; команды частей 1–2 вызываются внутри процесса (не через ярлыки).
-- Для `WindowsAudio` в долгоживущем плагине — освобождать COM-объекты (сейчас помечено `shortcut:` в коде).
+## Часть 3 — что сделано (2026-12-03, ветка `feature/plugin`)
+- **E3.0 зонд готов и проведён.** Код `tools/sonda` (одноразовый плагин C#, вне `Ss552.slnx`), установщик `tools/sonda/Instaluj-Sonde.ps1` (ждёт, пока я закрою Stream Station из трея → копия `StreamDock` → новая папка плагина → запуск). Копия до установки: `%APPDATA%\StreamDeckSS552\kopie\StreamDock_2026-12-03_233716`. Лог: `%APPDATA%\StreamDeckSS552\sonda.log`.
+- Зонд стоит в основном профиле (с моего разрешения «меняй основную раскладку»): верхняя левая кнопка (вместо google.com) и крутилка 1 (вместо Alt+←/→ / F5). Кнопку rezka не трогали.
+- **Итоги — SPEC §3.0.** Коротко: exe-плагин работает; `keyDown/keyUp` с реальным временем (долгие/двойные нажатия распознаёт плагин сам); `dialRotate` всегда ±1 на щелчок до ~30/с; нажатие крутилки ~70 мс (видимо, при отпускании); **тапы по полоске до плагина не доходят**, свайп листает страницы профиля; картинка Knob видна на полоске, сегмент 176×112; `setFeedback` не работает, `setState` не меняет картинку от `setImage`; смена картинки с заметной задержкой.
+- **SPEC части 3 написан (§3.0–3.7, D12–D18, K3.1–K3.10, R3.1–R3.5) — ждёт моего «ок».** Части 4–6 в зарысе обновлены по итогам зонда.
+- Computer use: центральная область раскладки в Stream Station на скриншотах пустая (рисуется видеокартой) — действия ставились вслепую (клик → проверка по нижней панели и `willAppear` в логе); перетаскивание только медленное (mouse down → шаги → up). Координаты при развёрнутом окне: кнопки верхний ряд y≈172, нижний y≈250, x первой колонки ≈579; крутилки (вкладка «Ручка») y≈300.
+
+## Следующий шаг
+1. Получить моё «ок» на SPEC §3 (или правки).
+2. E3.1: заглушки `PluginArgs`, `PluginHost`, `PluginManifest` в Core, образцы событий из `sonda.log`, тесты K3.1–K3.10 красные (тестовый WebSocket-сервер на 127.0.0.1 через `HttpListener`), старые 187 зелёные → E3.2 код → E3.3 Windows (`Program`, STA-поток, освобождение COM в `WindowsAudio` вместо `shortcut:`, `deploy.ps1` в папку плагина, перенос зонда в `kopie`) → мои R3.x → слияние.
+3. Решение по полоске (меняет UKLAD, нужно моё «да») — при старте части 5, варианты в SPEC (часть 5): рекомендация (a) — режим B по умолчанию, вращение показывает % на ~3 с.
 - Замер Cooler Boost (E7.0) — в любой момент, когда я у ПК (UAC жму я).

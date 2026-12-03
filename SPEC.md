@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: **SPEC 2026-12-02, czeka na „ok”** (gałąź `feature/rdzen`).
+> Status: części 1–2 w `main` (2026-12-02). **Część 3: sonda E3.0 zrobiona, SPEC części 3 (§3.0–3.7) 2026-12-03 — czeka na „ok”** (gałąź `feature/plugin`).
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -98,7 +98,7 @@ Każda część: szczegółowy SPEC (części 1–2 poniżej; 3–9 — zarys w 
 - **Modern Standby (S0), brak S3** — „sen” może okazać się hibernacją albo nic nie zrobić; `SC_MONITORPOWER` może uśpić PC. → ręczne kontrole R1.5, R1.6; przy problemie — wrócić do Wlada z wariantami.
 - **Wyciąganie okna na wierzch** z procesu w tle (Windows blokuje `SetForegroundWindow`) → standardowe obejścia (przywrócenie + `AttachThreadInput` / sztuczny Alt), R1.4.
 - **Przełączanie domyślnego urządzenia** wymaga nieudokumentowanego `IPolicyConfig` (publicznego API brak; tak robią wszystkie narzędzia). Może się zmienić w przyszłym Windows.
-- **Protokół Stream Station** bez czytelnej dokumentacji (wiki Mirabox renderuje się JS) → część 3 zaczyna się od sondy.
+- **Protokół Stream Station** bez czytelnej dokumentacji (wiki Mirabox renderuje się JS) → część 3 zaczyna się od sondy. *(Zrobione 2026-12-03 — wynik w §3.0.)*
 - **MSI_ACPI**: metody ACPI nie są bezpieczne wątkowo, MSI Center pyta równolegle; zadanie „z najwyższymi uprawnieniami” to furtka obejścia UAC → pomocnik tylko w `C:\Program Files\…` (zapis tylko dla admina), wąskie komendy.
 - **Discord UIA** kruche (aktualizacje, język) i drzewo „rozgrzewa się” kilka sekund → nazwy elementów w konfigu, zapas (b).
 - **Kolejność ekranów**: Windows wymienia najpierw ekran laptopa (`DISPLAY1`), XV272U jest główny (`DISPLAY5`) → „Экран 1” w Discordzie może być laptopem; kalibracja w części 9.
@@ -236,26 +236,85 @@ Komendy dźwięku przez Core Audio (COM, bez modułów PowerShell), gotowe do u�
 
 ---
 
-# Części 3–9 — zarys (szczegóły i numery K przy starcie części)
+# Część 3 — Plugin Stream Station (`feature/plugin`)
 
-## Część 3 — Plugin + sonda (`feature/plugin`, wymaga SS-552)
-- Tryb pluginu w `ss552.exe`: argumenty `-port -pluginUUID -registerEvent -info` (do potwierdzenia sondą), `ClientWebSocket` + `System.Text.Json`, rejestracja, ponowne łączenie, log każdego zdarzenia.
-- Folder `local.ss552.sdPlugin` (manifest, `CodePathWin = ss552.exe`, ikony); akcje = komendy z części 1–2 (jedna akcja na komendę, bez Property Inspectora).
-- Sonda na urządzeniu: `keyDown/keyUp` (czasy), `dialRotate` (`ticks`), `dialDown/dialUp`, `touchTap` (pola), `setFeedback`/`setImage` na pasku (rozdzielczość), czy przychodzi swipe; wbudowane „LongPress”, „Slide to switch pages/scenes”, tryby paska. Wynik → aktualizacja SPEC części 4–6.
-- Zarys K: parsowanie argumentów, JSON rejestracji, deserializacja przykładowych zdarzeń, mapowanie akcja → komenda, ponowne łączenie.
+## 3.0 Wynik sondy E3.0 (2026-12-03; SS-552 + Stream Station 3.10)
+Sonda: `tools/sonda` (jednorazowy plugin C#, log `%APPDATA%\StreamDeckSS552\sonda.log`, 403 zdarzenia), instalacja `tools/sonda/Instaluj-Sonde.ps1` (kopia `StreamDock` w `%APPDATA%\StreamDeckSS552\kopie\StreamDock_2026-12-03_233716`). Akcje sondy stoją w profilu „Пользовательские сайты” (górny lewy przycisk zamiast google.com, pokrętło 1 zamiast Alt+←/→ / F5).
+- **Start:** natywny exe jako plugin (`CodePathWin`) działa. Argumenty: `-port <n> -pluginUUID <token> -registerEvent registerPlugin -info <json>`; `-pluginUUID` to jednorazowy token rejestracji (nie nazwa pluginu); rejestracja `{"event":"registerPlugin","uuid":<token>}`. UUID pluginu = nazwa folderu bez `.sdPlugin`.
+- **`-info`:** `application.language = "ru"`, `application.version = "2.9"` (mimo programu 3.10), `devices[0] = { name: "N4V25", size: 5×3, type: 0 }` — dla hosta SS-552 to Mirabox **N4** (firmware `V3.SS_552.02.014`). `deviceDidConnect.deviceInfo.size` = 1×1 (nieużyteczne).
+- **Kontrolery:** na liście akcji tylko `Keypad` (zakładka „Клавиша”) i `Knob` („Ручка”); akcje `Information` i `SecondaryScreen` się nie pojawiają.
+- **Współrzędne:** przyciski `row 2` = górny rząd, `row 1` = dolny, `column 0–4` (górny lewy = `0,2`); pokrętła `row 0`, `column 0–3`.
+- **Przycisk:** `keyDown` / `keyUp` z rzeczywistymi czasami (`payload`: `coordinates`, `state`, `userDesiredState`). Przytrzymanie 3 s = `keyDown`, po 3 s `keyUp` — bez osobnego zdarzenia; dwukrotne = dwie pary (odstęp ~90 ms). Host sam nie przełącza `state`.
+- **Pokrętło:** `dialRotate` zawsze `ticks: ±1` — jedno zdarzenie na ząbek, do ~30/s, bez sklejania; `pressed` zawsze `false`. `dialDown` → `dialUp` zawsze 55–110 ms (naciśnięcie raportowane prawdopodobnie przy puszczeniu — przytrzymanie pokrętła niepotwierdzone).
+- **Pasek dotykowy:** tapy i długi dotyk — **żadnego `touchTap`**; swipe przełącza strony profilu wewnątrz programu (`willDisappear` → `willAppear` po ~2 s). Obraz akcji `Knob` (`setImage`) wyświetla się na pasku nad pokrętłem; natywny rozmiar segmentu według wtyczki Mirabox Discord — **176×112** (`viewBox 0 0 176 112`; przyciski — 128×128).
+- **Wyświetlanie (przycisk):** `setTitle` z cyrylicą ✅; `setImage` PNG ✅ i SVG (`data:image/svg+xml;base64`) ✅; inne proporcje — wpisane z zachowaniem proporcji; `showOk` ✅, `showAlert` ✅; `setFeedback` — brak efektu; `setState` zmienia stan, ale nie obraz ustawiony przez `setImage`. Nowy obraz pojawia się z widocznym opóźnieniem (host → USB).
+- **Czasy:** odpowiedź pluginu ≤ 1 ms od zdarzenia; od startu procesu do rejestracji ~1,4 s.
+
+## 3.1 Cel
+`ss552.exe` w trybie pluginu: każda komenda części 1–2 jako akcja przycisku, pokrętła 1–4 jako akcje `Knob` (obrót = głośność, naciśnięcie = mute); komendy wykonywane w procesie pluginu — bez skrótów `.lnk` i bez nowego procesu na każde naciśnięcie.
+
+## 3.2 Granice
+**Wchodzi:** tryb pluginu (argumenty, WebSocket, rejestracja, pętla zdarzeń, kolejka), akcje przycisków dla każdego wpisu `ShortcutCatalog`, 4 akcje pokręteł, `showAlert` przy błędzie, komenda `plugin-manifest`, wdrożenie przez `deploy.ps1` do folderu pluginu, zwalnianie obiektów COM w `WindowsAudio`, przeniesienie sondy do kopii.
+**Nie wchodzi:** profil i rozmieszczenie akcji, ikony docelowe (część 4); % i informacje na pasku, tryby A/B (5); ikony stanu, gesty podwójne/długie (6); Property Inspector; własne ponowne łączenie (D12).
+
+## 3.3 Decyzje części 3
+- **D12** Zamknięcie WebSocketu → proces kończy się (kod 0), tak jak pluginy Mirabox (`process.exit` przy `close`); host uruchamia plugin ponownie. Bez własnego ponownego łączenia (zmiana względem zarysu; sprawdzenie R3.5).
+- **D13** Akcje przycisków = `ShortcutCatalog.Entries` (jedno źródło, jak D8): UUID `local.ss552.<Name>` (np. `local.ss552.app-claude`), wykonanie = `Arguments`, nazwa na liście = `SS-552: <Arguments>`, kategoria „SS-552”, jedna wspólna ikona (ikony docelowe — część 4). Manifest generuje `ss552.exe plugin-manifest <folder>` — bez ręcznie utrzymywanej listy.
+- **D14** Pokrętła: akcje `Knob` `local.ss552.knob-<cel>`, `<cel>` = `master|spotify|discord|foreground`. `dialRotate` → `volume <cel> <ticks>` (krok `stepPercent` z konfigu), `dialDown` → `mute <cel>`, `dialUp` — nic. Obroty tej samej akcji czekające w kolejce łączone w jedno wywołanie (suma `ticks`; suma 0 → brak wywołania).
+- **D15** Wykonanie: to samo `App.Run(args)` co w CLI (konfig czytany przy każdym zdarzeniu — zmiany w `config.json` działają bez restartu); jeden wątek STA z kolejką (COM: Shell, Core Audio) — zdarzenia po kolei, odbiór z WebSocketu nie czeka na komendę. Kod ≠ 0 / wyjątek → `showAlert` na tej akcji; sukces → nic (bez `showOk`).
+- **D16** Folder pluginu `%APPDATA%\HotSpot\StreamDock\plugins\local.ss552.sdPlugin\` (D9). Exe pluginu jest zajęty, dopóki działa Stream Station → `deploy.ps1` jak instalator sondy: testy → publish → czeka na zamknięcie Stream Station z zasobnika (klika Wlad) → kopia `StreamDock` (bez cache) → kopiowanie + `plugin-manifest` → start Stream Station. Kopia w `%LOCALAPPDATA%\StreamDeckSS552\app` (skróty CLI) zostaje.
+- **D17** Log pluginu do `log.txt`: start, rejestracja, błędy, zamknięcie; pojedyncze zdarzenia nie (obrót do 30/s zapchałby log).
+- **D18** Sonda po wdrożeniu pluginu: folder `local.ss552.sonda.sdPlugin` przeniesiony do `%APPDATA%\StreamDeckSS552\kopie\` (nie usuwany); kod `tools/sonda` zostaje w repo.
+
+## 3.4 Zadania i kolejność
+- **E3.1** Szkielet w Core: `PluginArgs`, `PluginHost`, `PluginManifest` (zaślepki), próbki zdarzeń z `sonda.log`, testy K3.1–K3.10 (czerwone; serwer testowy WebSocket na 127.0.0.1 przez `HttpListener`, fałszywe `IPlatform` / `IAudio`); dawne 187 zielone.
+- **E3.2** Kod Core → zielone (testów nie zmieniać).
+- **E3.3** Windows: wybór trybu w `Program`, wątek STA, zwalnianie COM w `WindowsAudio`, `deploy.ps1` (D16), przeniesienie sondy (D18); wdrożenie przy Wladzie, akcje na deku (Claude przez computer use), R3.x.
+- **E3.4** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, „ok” → scalenie do `main`.
+
+## 3.5 Kryteria gotowości
+- **K3.1** Argumenty: `-port <1–65535> -pluginUUID <s> -registerEvent <s> [-info <json>]` w dowolnej kolejności → tryb pluginu; brak któregoś z trzech, zły port → błąd użycia (kod 2 + log), bez połączenia; zwykłe komendy CLI (`app claude`, `diag`…) działają jak dotąd.
+- **K3.2** Rejestracja: pierwszy komunikat po połączeniu to dokładnie `{"event":<registerEvent>,"uuid":<pluginUUID>}`; nic nie jest wysyłane przed nim.
+- **K3.3** Zdarzenia: prawdziwe komunikaty z sondy (`keyDown`, `keyUp`, `dialRotate` ±1, `dialDown`, `dialUp`, `willAppear`, `willDisappear`, `titleParametersDidChange`, `deviceDidConnect`) odczytane poprawnie (zdarzenie, akcja, `context`, `ticks`); nieznane zdarzenie / pole, zepsuty JSON → pominięte + log, pętla działa dalej.
+- **K3.4** Przyciski: `keyDown` akcji `local.ss552.<Name>` → `App.Run` z `Arguments` tego wpisu dokładnie raz, dla każdego wpisu `ShortcutCatalog`; `keyUp`, `willAppear` itp. → nic; nieznany UUID → nic + log.
+- **K3.5** Pokrętła: `dialRotate` n → `volume <cel> n`; `dialDown` → `mute <cel>`; `dialUp` → nic; obroty czekające w kolejce → jedno wywołanie z sumą `ticks` (suma 0 → żadnego); obroty różnych pokręteł nie są łączone.
+- **K3.6** Błędy: komenda z kodem ≠ 0 lub wyjątkiem → `{"event":"showAlert","context":<context tej akcji>}`; sukces → nic nie jest wysyłane; po błędzie kolejne zdarzenia obsługiwane.
+- **K3.7** Kolejka: komendy wykonywane po kolei na jednym wątku STA; komenda blokująca 1 s nie opóźnia odbioru kolejnych komunikatów.
+- **K3.8** Zamknięcie: serwer zamyka WebSocket → `Run` kończy się kodem 0 w ≤ 2 s; brak serwera / zerwane połączenie → kod ≠ 0 + log, bez okien.
+- **K3.9** Manifest: `plugin-manifest <folder>` zapisuje `manifest.json` (poprawny JSON) z `CodePathWin = ss552.exe`, `SDKVersion = 1`, każdym wpisem `ShortcutCatalog` jako akcją `Keypad`, 4 akcjami `Knob`; UUID unikalne, pliki ikon istnieją; poza folderem docelowym nic się nie zmienia.
+- **K3.10** Artefakt: opublikowany `ss552.exe` uruchomiony z argumentami pluginu łączy się z testowym serwerem, rejestruje się, kończy po zamknięciu połączenia z kodem 0, bez okna konsoli.
+
+## 3.6 Ręczne kontrole
+- **R3.1** Kategoria „SS-552” w Stream Station: akcje przycisków w „Клавиша”, pokrętła w „Ручка”.
+- **R3.2** Przyciski `app-claude`, `open-pobrane`, `desktop` działają od razu; w Menedżerze zadań jeden proces `ss552` (bez nowego procesu na naciśnięcie).
+- **R3.3** Pokrętło master: ±2 %/ząbek, szybki obrót bez narastającego opóźnienia; naciśnięcie = mute (Discord zostaje na Arctis).
+- **R3.4** Błędna konfiguracja (np. nieistniejący folder projektu + `vs`) → `showAlert` na przycisku.
+- **R3.5** Restart Stream Station → plugin startuje (jeden proces); zabity proces `ss552` → host uruchamia go ponownie (D12) — jeśli nie, wracam z wariantami.
+
+## 3.7 Ryzyka części 3
+- Host nie uruchomi ponownie zabitego / zakończonego pluginu → R3.5; wtedy ponowne łączenie na tym samym porcie.
+- Opóźnienie zmiany obrazu (USB) — dotyczy części 5–6: `setImage` tylko przy zmianie i nie częściej niż co ~100 ms (wysyłać ostatni stan).
+- `application.version` w `-info` = 2.9 — na numer wersji SDK się nie powoływać.
+- `deploy.ps1` wymaga zamknięcia Stream Station (exe pluginu zajęty) — jedno kliknięcie Wlada w zasobniku przy każdym wdrożeniu.
+
+---
+
+# Części 4–9 — zarys (szczegóły i numery K przy starcie części)
 
 ## Część 4 — Profil Stream Station (`feature/profil`)
 - Strony: główna, Gry, System, Nauka, Nauka → Kod; foldery i Wstecz; wbudowane akcje (D7) i akcje pluginu; ikony 126×126.
-- Sposób (decyzja po sondzie): wygenerowany plik profilu do importu (format `.streamDockProfile` = zip z manifestami) albo ustawienie w programie. Przed zmianami kopia `%APPDATA%\HotSpot\StreamDock\profiles`.
+- Sposób: edycja plików profilu przy zamkniętym Stream Station (format znany z sondy: `profiles\<ID>.sdProfile\manifest.json`, akcje pod kluczami `"kolumna,wiersz"`, profil urządzenia w `config\StreamDockConfig.ini`) albo ustawienie w programie (computer use: widok układu nie daje się zrzucić ekranem — tylko na ślepo). Przed zmianami kopia `StreamDock`.
+- Swipe po pasku przełącza strony profilu (§3.0) — przy folderach z UKLAD jedna strona na poziom, żeby przypadkowy swipe nie zmieniał układu (do decyzji przy części 4).
 - Zarys K: każda pozycja „решено” z UKLAD ma przypisanie; Nauka 5–8 puste; przycisk 10 = Wstecz na każdej stronie; brak klawisza End w hotkeyach.
 
 ## Część 5 — Pokrętła i pasek (`feature/pasek`)
-- Pokrętła 1–4: obrót ±2 %/klik, naciśnięcie = mute. Tryb A: podpisy i % („Общая 45%”, „Spotify 30%”, „Discord 80%”, „Игра 60%”/nazwa programu). Tryb B: zegar, pogoda Koszalin (Open-Meteo, bez klucza), obciążenie CPU/GPU, temperatura GPU (NVML), temperatura CPU — decyzja (ryzyko §6). Podwójny tap = zmiana trybu; pojedynczy tap = naciśnięcie pokrętła z opóźnieniem ~0,3 s; swipe → główna (jeśli sonda pokaże, że się da).
-- Zarys K: detektor tapów na fałszywym zegarze; formatowanie tekstów (skracanie nazwy programu); kroki z `ticks`.
+- Pokrętła 1–4: obrót ±2 %/klik, naciśnięcie = mute (już w części 3). Tryb A: podpisy i % („Общая 45%”, „Spotify 30%”, „Discord 80%”, „Игра 60%”/nazwa programu). Tryb B: zegar, pogoda Koszalin (Open-Meteo, bez klucza), obciążenie CPU/GPU, temperatura GPU (NVML), temperatura CPU — decyzja (ryzyko §6). Obraz segmentu 176×112, `setImage` z ograniczeniem częstotliwości (§3.7).
+- **Do decyzji Wlada (zmiana UKLAD):** pasek nie wysyła tapów do pluginu (§3.0), więc „podwójny tap = zmiana trybu” i „pojedynczy tap = naciśnięcie pokrętła” są niewykonalne; swipe działa tylko jako wbudowane przełączanie stron. Warianty: (a) tryb B domyślnie, obrót pokrętła pokazuje % na ~3 s i wraca do B; (b) zmiana trybu osobnym przyciskiem; (c) tylko tryb A, informacje na przyciskach.
+- Zarys K: przełączanie trybów na fałszywym zegarze; formatowanie tekstów (skracanie nazwy programu); ograniczenie częstotliwości obrazów.
 
 ## Część 6 — Stany i gesty (`feature/gesty`)
-- Ikony stanu: mikrofon (czerwona — wyłączony, zielona — włączony), wyjście (słuchawki / głośniki / „brak Arctis”) — odświeżanie zdarzeniami Core Audio, nie odpytywaniem.
-- System 4: ×2 = sen, przytrzymanie ~2 s = restart, pojedyncze = nic. Kod 2: naciśnięcie = status, przytrzymanie = pull. Zapas: strona „Питание” (UKLAD).
+- Ikony stanu: mikrofon (czerwona — wyłączony, zielona — włączony), wyjście (słuchawki / głośniki / „brak Arctis”) — przez `setImage` (nie `setState`, §3.0), odświeżanie zdarzeniami Core Audio, nie odpytywaniem.
+- System 4: ×2 = sen, przytrzymanie ~2 s = restart, pojedyncze = nic. Kod 2: naciśnięcie = status, przytrzymanie = pull. Wykonalne: plugin dostaje rzeczywiste czasy `keyDown` / `keyUp` (§3.0). Zapas: strona „Питание” (UKLAD).
 - Zarys K: detektor naciśnięć (pojedyncze / podwójne / długie) na fałszywym zegarze; stan → obraz.
 
 ## Część 7 — Cooler Boost (`feature/cooler`)
