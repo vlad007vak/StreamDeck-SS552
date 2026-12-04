@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 (`feature/profil`): SPEC napisany 2026-12-04 — czeka na „ok” Wlada.**
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 (`feature/profil`): SPEC przyjęty 2026-12-04, zwiad E4.0 ✅ (§4.0, Z1–Z5); następny krok E4.1 — styl ikon.**
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -305,7 +305,7 @@ Sonda: `tools/sonda` (jednorazowy plugin C#, log `%APPDATA%\StreamDeckSS552\sond
 
 > Odpowiedzi Wlada (2026-12-04): profil budowany **generatorem w kodzie** (najpierw mini-zwiad E4.0); **nadpisać** obecny profil „Пользовательские сайты”; ikony — **tylko glif, bez podpisu**, ładne, statyczne, wszystkie w jednym stylu; swipe po pasku — **odłożony do części 5**.
 
-## 4.0 Zwiad E4.0 — co wiadomo i co sprawdzić
+## 4.0 Zwiad E4.0 — stan wyjściowy i wynik
 Już wiadomo z plików (2026-12-04, tylko odczyt):
 - Aktywny profil SS-552: `config\StreamDockConfig.ini` → sekcja `[N4V25<serial>DeviceConfig]`, klucz `sdProfilePath` = `profiles\U4DQQ02X-….sdProfile` („Пользовательские сайты”, `DeviceUUID` `N4V25`, `DeviceModel` `20GBA9901`, `DeviceSerialNumber` `4250D2783A4B`).
 - `manifest.json` profilu: `Actions` pod kluczami `"kolumna,wiersz"` — `x,2` górny rząd, `x,1` dolny, `x,0` pokrętła. Akcja = `ActionID` (format `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`, małe litery i cyfry), `Controller`, `Name`, `Settings`, `State`, `States[].Image`, `UUID`. `Pages.Pages` = lista stron (podprofile `profiles\<ID>.sdProfile` wewnątrz profilu); dziś 2 strony (druga — domyślne akcje Discord Mirabox).
@@ -314,29 +314,30 @@ Już wiadomo z plików (2026-12-04, tylko odczyt):
 - Stream Station trzyma własne kopie `manifest.json.A.bak` / `.B.bak` w każdym profilu.
 - **Żaden profil nie zawiera folderu** (`profile.openchild`) ani „Wstecz” (`profile.backtoparent`) — format nieznany; w exe hosta jest ustawienie `ProfileUUID`.
 
-Do sprawdzenia przy Wladzie (wynik dopisać tutaj, jak §3.0):
-- **Z1 Folder:** zapis `openchild` (ustawienia, gdzie leży podprofil i jak wygląda jego `manifest.json`), zapis `backtoparent`; czy w folderze pokrętła mają własne sloty `x,0`, czy działają te ze strony głównej.
-- **Z2 Hotkey:** Ctrl+Alt+Shift+F8 i Alt+F10 — dokładne pola (`KeyOption` = Alt?, `KeyModifiers`).
-- **Z3 Multimedia:** play/pause i następny utwór — UUID i `Settings`.
-- **Z4 Obrazy:** czy wbudowana akcja przyjmie zwykły PNG wpisany do pliku (`Images/x.png`); czy akcja pluginu przyjmie własny obraz z folderu pluginu (`ikony/x.png`).
-- **Z5 Edycja z zewnątrz:** `manifest.json` zmieniony przy zamkniętym Stream Station → po starcie widać zmianę i zostaje po wyjściu (program nie przywraca `.A.bak` / `.B.bak`); program przyjmuje nasze `ActionID` i ID podprofili.
+**Wynik E4.0 (2026-12-04, z Wladem; Claude przez computer use).** Kopia przed zwiadem: `%APPDATA%\StreamDeckSS552\kopie\StreamDock_E40_2026-12-04_234818`. W edytorze Stream Station środek okna jest teraz widoczny na zrzutach.
+- **Z1 Folder ✅** Akcja `com.hotspot.streamdock.profile.openchild`, `Settings.ProfileUUID = "<ID>.sdProfile"`, obraz domyślny `Images/btn_custom_folder`. Zawartość = podprofil `profiles\<ID>.sdProfile\manifest.json` w folderze profilu głównego (`Actions`, `DeviceModel`, `DeviceUUID`, `Name: ""`, `Version: "1.0"`); strony profilu to też podprofile (lista `Pages.Pages`). Wstecz = `com.hotspot.streamdock.profile.backtoparent`, `Settings.ProfileUUID = ""`, obraz `Images/btn_back`; program stawia go sam na `0,2` i w edytorze nie da się go przesunąć, ale wpisany do pliku na `4,1` działa (Z5). **Folder ma własne sloty pokręteł** `x,0`: pusty slot w folderze = pokrętło nic nie robi. Kliknięcie pozycji na liście akcji wstawia ją w pierwsze wolne miejsce (pełna strona → nowa strona); przeciąganie bierze ostatnio zaznaczoną pozycję listy. Stara strona 2 (`K4432639`) zniknęła z dysku razem z wpisem w `Pages` — program sam usuwa podprofil usuniętej strony.
+- **Z2 Hotkey ✅** `com.hotspot.streamdock.system.hotkey`, `Settings = { Coalesce: true, Hotkeys: [h0, h1, h2], hotkeyRadioButtonIndex: -1 }`; przycisk używa tylko `h0`, `h1`/`h2` puste (`VKeyCode: -1`). Pola: `KeyCtrl`, `KeyShift`, `KeyOption` (= **Alt**, potwierdzone Alt+Q → `VKeyCode 81`), `KeyCmd` (Win), `RKey*` = klawisze prawe, `VKeyCode` = kod VK Windows, `KeyModifiers` zawsze `65536`, `NativeCode`/`QTKeyCode` = `-1`. Ctrl+Alt+Shift+F7 wpisany do pliku → program pokazuje „L-Ctrl+L-Alt+L-Shift+F7”. Obraz domyślny `Images/btn_custom_trigger_hotkey`. (Ctrl+Alt+Shift i Alt+F-klawisze nie dają się nagrać z computer use — Alt+Shift przełącza układ klawiatury, Alt+F11 to skrót systemowy; nieważne, bo generator pisze plik.)
+- **Z3 Multimedia ✅** `com.hotspot.streamdock.system.multimedia`, `Settings.actionIdx`: `0` poprzedni, `1` play/pause, `2` następny (dalej: stop, cisza, głośniej, ciszej); `"Image": ""` = obraz domyślny operacji.
+- **Z4 Obrazy ✅** Własny obraz wbudowanej akcji = zwykły PNG w `Images\` profilu (program przeskalował wybrany plik do 126×126 RGB), w `States[0].Image` sama nazwa pliku, bez `Images/`. Akcja pluginu: ścieżka względem folderu pluginu (`icon.png`, też podfolder `ikony/x.png`) **albo** nazwa pliku z `Images\` profilu. Podprofil (strona, folder) bierze obrazy z **własnego** `Images\`.
+- **Z5 Edycja z zewnątrz ✅** `manifest.json` zmieniony przy zamkniętym programie (nazwa „SS-552”, hotkey, 3 obrazy o dowolnych nazwach — `Z5BUILTIN.png`, `Z5PLUGINIMG.png`, `ikony/z5-plugin.png` — Wstecz przeniesiony na `4,1`, nowy folder z naszymi ID `z5test01-0000-…` i `Z5CHILD0-0000-…`) → po starcie wszystko widać w programie i **na deku** (Wlad: obrazy widoczne, oba foldery i Wstecz działają, pokrętła w folderze działają wg slotów folderu, pusty slot milczy). Program **nie** przywraca `.A.bak` / `.B.bak`; sam zmienia tylko `Pages.Current` (strona otwarta w edytorze) i formatowanie (`{` `}` w osobnych liniach).
+- Po zwiadzie w profilu zostały ślady testów (znikną przy E4.4): strona 2 z dwoma folderami, obrazy Z5, hotkey Ctrl+Alt+Shift+F7 zamiast mtv, Multimedia zamiast starbucks; w folderze pluginu `ikony/z5-plugin.png`.
 
 ## 4.1 Cel
 Aktywny profil SS-552 zgodny z `UKLAD.md`: strona główna, foldery Gry / System / Nauka / Nauka → Kod, Wstecz, pokrętła, wbudowane akcje (D7) i akcje pluginu, własny zestaw ikon w jednym stylu — generowany komendą `ss552 profile` z jednej mapy w kodzie, odtwarzalny przy każdym wdrożeniu.
 
 ## 4.2 Granice
-**Wchodzi:** zwiad E4.0; mapa UKLAD → przyciski (§4.4) jako jedno źródło w Core; komenda `profile`; wywołanie z `deploy.ps1`; zestaw ikon (glify) + narzędzie do ich rysowania; własna ikona każdej akcji w manifeście pluginu; statyczne obrazy pokręteł na pasku (176×112).
+**Wchodzi:** zwiad E4.0; mapa UKLAD → przyciski (§4.4) jako jedno źródło w Core; komenda `profile`; wywołanie z `deploy.ps1`; zestaw ikon (glify) + narzędzie do ich rysowania; ikony w `Images\` stron profilu; statyczne obrazy pokręteł na pasku (176×112).
 **Nie wchodzi:** swipe, tryby paska, % na pasku (część 5); ikony stanu i gesty (6) — `mic` i `output` dostają ikonę statyczną; Cooler Boost (7), bateria (8), demonstracja ekranu (9) — ich miejsca puste; Nauka 5–8 (отложено); profile innych urządzeń; zmiany w `StreamDockConfig.ini` (tylko odczyt), w tym `SlideSwitchMode`.
 
 ## 4.3 Decyzje części 4
 - **D19** Nadpisanie aktywnego profilu N4V25 (dziś „Пользовательские сайты”, folder `U4DQQ02X-…`); ścieżka czytana z `StreamDockConfig.ini`, bez ID wpisanego na sztywno. `Name` → „SS-552”. `Actions` i `Pages` zapisywane w całości: wszystko spoza UKLAD (rezka, strony WWW, hotkeye Ctrl±, Scene Shift, strona 2 z akcjami Discord Mirabox) znika z profilu i zostaje tylko w kopii `kopie\StreamDock_<data>` z `deploy.ps1`. Stare podprofile i obrazy `.mbg` zostają na dysku nieużywane (§8 — nic nie usuwamy). `DeviceUUID`, `DeviceModel`, `DeviceSerialNumber` i nazwa folderu — bez zmian.
 - **D20** Jedno źródło: `ProfileLayout` w Core (tabela §4.4) — strona → przycisk → akcja + ikona. Akcje pluginu biorą UUID z `ShortcutCatalog` / `PluginActions` (bez drugiej listy). ID akcji i podprofili deterministyczne (z nazwy strony i klucza przycisku) → ponowne wdrożenie daje te same pliki.
-- **D21** Formaty folderu, Wstecz, Hotkey, Multimedia i obrazów — z wyniku E4.0. Jeśli wbudowana akcja nie przyjmie zwykłego PNG (Z4): (a) obraz domyślny Stream Station na tych ~12 przyciskach (foldery, Wstecz, Hotkey, Multimedia) albo (b) ręczne ustawienie obrazów w programie — wybór z Wladem przy E4.0.
+- **D21** Formaty folderu, Wstecz, Hotkey, Multimedia i obrazów — z wyniku E4.0 (§4.0). Wszystkie ikony (wbudowanych akcji i pluginu) jako PNG w `Images\` strony, na której są użyte (główna → `Images\` profilu, folder → `Images\` podprofilu); w `States[0].Image` nazwa pliku. *(Po E4.0: Z4 ✅, warianty zapasowe (a)/(b) niepotrzebne.)*
 - **D22** Ikony — jeden styl: kwadrat 126×126, ciemne tło, jeden glif pośrodku, bez napisów, statyczne PNG. Źródła glifów: **Fluent UI System Icons** (Microsoft, MIT, wariant Filled) — akcje ogólne; **Simple Icons** (CC0) — marki (Steam, Discord, Telegram, Spotify, Epic, Claude, GitHub, Gmail, Counter-Strike…) jako jednokolorowe sylwetki; marki, których tam nie ma (VS, VS Code, SSMS), zastępuje glif ogólny. Paczki pobierane jednorazowo (jsDelivr / npm) **po „да” Wlada**; do repo trafiają tylko użyte ścieżki SVG + pliki licencji. Rysowanie: `tools/ikony` (WPF z Windows SDK — bez NuGet, D10) → `assets/ikony/*.png` w repo; Core osadza je jako zasoby (jak `plugin-icon.png`).
-- **D23** Każda akcja pluginu ma własną ikonę w manifeście (`Icon` i `States[0].Image` = `ikony/<Name>.png`); profil wskazuje te same pliki. Akcja bez ikony → wspólna `icon.png` (K3.9 bez zmian).
-- **D24** Pokrętła 1–4 = `knob-master`, `knob-spotify`, `knob-discord`, `knob-foreground`; na każdej stronie, jeśli Z1 pokaże, że foldery mają własne sloty pokręteł. Obraz pokrętła na pasku — statyczny glif 176×112 w tym samym stylu (część 5 zastąpi go dynamicznym).
+- **D23** Akcje pluginu biorą ikonę tak samo jak wbudowane — z `Images\` strony (D21); manifest pluginu bez zmian (wspólna `icon.png`, K3.9 bez zmian). *(Zmiana po E4.0: jeden sposób dla wszystkich ikon zamiast osobnych ikon w manifeście pluginu; lista akcji w Stream Station dalej pokazuje wspólną ikonę.)*
+- **D24** Pokrętła 1–4 = `knob-master`, `knob-spotify`, `knob-discord`, `knob-foreground` na **każdej** stronie — główna i 4 foldery (Z1: folder ma własne sloty pokręteł, pusty slot nic nie robi). Obraz pokrętła na pasku — statyczny glif 176×112 w tym samym stylu (część 5 zastąpi go dynamicznym).
 - **D25** Miejsca części 6–9 (System 4, Gry 4, Gry 5, System 8) — puste do swojej części; ich ikony rysowane już teraz (cały zestaw w jednym stylu). Kod 2 = `git-status` (przytrzymanie → pull w części 6). `sleep`, `restart`, `git-pull` nie trafiają na pojedyncze naciśnięcie.
-- **D26** `ss552 profile` odmawia (kod ≠ 0, nic nie zapisane), gdy działa Stream Station (przy wyjściu nadpisałby pliki) albo profil docelowy nie należy do urządzenia N4V25. `deploy.ps1`: po instalacji pluginu (Stream Station już zamknięty, kopia zrobiona) → `ss552 profile` → start Stream Station.
+- **D26** `ss552 profile` odmawia (kod ≠ 0, nic nie zapisane), gdy działa Stream Station (zapisuje profil na bieżąco i nadpisałby pliki) albo profil docelowy nie należy do urządzenia N4V25. `deploy.ps1`: po instalacji pluginu (Stream Station już zamknięty, kopia zrobiona) → `ss552 profile` → start Stream Station. Kopii `.A.bak` / `.B.bak` generator nie rusza (Z5: program ich nie przywraca). Format zapisu: zwykły JSON UTF-8 z wcięciem 4 spacji (program czyta go bez problemu, sam formatuje po swojemu).
 - Swipe: strona 2 znika razem z resztą spoza UKLAD (D19), więc każdy poziom ma jedną stronę; zachowanie swipe (`SlideSwitchMode`) — decyzja w części 5.
 
 ## 4.4 Mapa przycisków
@@ -411,21 +412,21 @@ Klucze: przycisk 1–5 → `0,2`…`4,2`; 6–10 → `0,1`…`4,1`; pokrętło 1
 | 10 | Wstecz (do Nauki) | strzałka wstecz |
 
 ## 4.5 Zadania i kolejność
-- **E4.0** Zwiad przy Wladzie: kopia `StreamDock`; w programie (Claude przez computer use albo Wlad wg listy) — folder na Główna 10 z „Wstecz”, akcją pluginu i pokrętłem w środku, Hotkey Ctrl+Alt+Shift+F8, Multimedia play/pause, własny obraz na jednej wbudowanej akcji; potem Stream Station zamknięty → odczyt plików (Z1–Z4); próba zmiany pliku z zewnątrz (Z5). Wynik → §4.0, doprecyzowanie D21/D24 i K4.x (zmiany K — pokazać Wladowi).
+- **E4.0** Zwiad przy Wladzie: kopia `StreamDock`; w programie (Claude przez computer use albo Wlad wg listy) — folder na Główna 10 z „Wstecz”, akcją pluginu i pokrętłem w środku, Hotkey Ctrl+Alt+Shift+F8, Multimedia play/pause, własny obraz na jednej wbudowanej akcji; potem Stream Station zamknięty → odczyt plików (Z1–Z4); próba zmiany pliku z zewnątrz (Z5). Wynik → §4.0, doprecyzowanie D21/D24 i K4.x (zmiany K — pokazać Wladowi). **✅ 2026-12-04** — zmienione: D21, D23 (ikony tylko w `Images\` stron), D24, D26, K4.1, K4.3–K4.7.
 - **E4.1** Styl ikon: pobranie glifów (po „да”), `tools/ikony`, podgląd ~6 ikon w 2 wariantach (np. A — grafitowe tło + biały glif; B — grafitowe tło + glif w kolorze strony) → Wlad wybiera.
 - **E4.2** Szkielet: `ProfileLayout`, `ProfileWriter` (zaślepki), komenda `profile`, testy K4.1–K4.10 (czerwone); stare 302 zielone.
-- **E4.3** Kod → zielone (testów nie zmieniać); pełny zestaw ikon w wybranym stylu; ikony w manifeście pluginu.
+- **E4.3** Kod → zielone (testów nie zmieniać); pełny zestaw ikon w wybranym stylu.
 - **E4.4** `deploy.ps1` z `profile`; wdrożenie przy Wladzie; R4.x.
 - **E4.5** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, „ok” → scalenie do `main`.
 
 ## 4.6 Kryteria gotowości
-- **K4.1** Mapa: każda pozycja §4.4 ma dokładnie tę akcję na tym przycisku tej strony; Nauka 5–8 i miejsca części 6–9 puste; przycisk 10 na Gry / System / Nauka / Kod = Wstecz; Główna 8 / 9 / 10 → foldery Gry / System / Nauka; Nauka 9 → folder Kod.
+- **K4.1** Mapa: każda pozycja §4.4 ma dokładnie tę akcję na tym przycisku tej strony; Nauka 5–8 i miejsca części 6–9 puste; przycisk 10 (`4,1`) na Gry / System / Nauka / Kod = `profile.backtoparent` z `ProfileUUID: ""`; Główna 8 / 9 / 10 i Nauka 9 = `profile.openchild`, którego `ProfileUUID` wskazuje istniejący podprofil Gry / System / Nauka / Kod; podprofile mają `DeviceModel` / `DeviceUUID` profilu głównego.
 - **K4.2** Akcje pluginu: każdy UUID `local.ss552.*` w profilu istnieje w manifeście pluginu (`ShortcutCatalog` + pokrętła); `sleep`, `restart`, `git-pull` nie występują w profilu.
-- **K4.3** Hotkeye: Ctrl+Alt+Shift+F8, Alt+F10, Alt+R dokładnie w formacie z E4.0; w całym profilu nie ma klawisza End (VK 0x23) ani innych hotkeyów.
-- **K4.4** Multimedia: play/pause (Główna 5) i następny utwór (Główna 6) w formacie z E4.0.
-- **K4.5** Pokrętła: `knob-master`, `knob-spotify`, `knob-discord`, `knob-foreground` w slotach `0,0`…`3,0` strony głównej (i każdej strony, jeśli Z1 tak wykaże).
-- **K4.6** Ikony: każdy niepusty przycisk i pokrętło ma ikonę; plik istnieje; PNG 126×126 (pokrętła 176×112); nazwy łacińskie bez spacji; manifest pluginu wskazuje ikonę każdej akcji, plik jest w folderze pluginu (K3.9 dalej zielone).
-- **K4.7** Zapis: profil docelowy z `StreamDockConfig.ini` (urządzenie N4V25); `DeviceUUID` / `DeviceModel` / `DeviceSerialNumber` i nazwa folderu bez zmian; `Name` = „SS-552”; jedna strona w `Pages`; poprawny JSON w UTF-8 (cyrylica); zmieniane tylko pliki w folderze profilu docelowego — inne profile, `config`, pluginy bajt w bajt.
+- **K4.3** Hotkeye (`system.hotkey`, `Coalesce: true`, `hotkeyRadioButtonIndex: -1`): `Hotkeys[0]` = Ctrl+Alt+Shift+F8 (`KeyCtrl`, `KeyOption`, `KeyShift`, `VKeyCode 119`), Alt+F10 (`KeyOption`, `121`), Alt+R (`KeyOption`, `82`); `KeyModifiers 65536`; `Hotkeys[1]`, `[2]` puste (`VKeyCode -1`); w całym profilu nie ma `VKeyCode 35` (End) ani innych hotkeyów.
+- **K4.4** Multimedia (`system.multimedia`): Główna 5 `actionIdx 1` (play/pause), Główna 6 `actionIdx 2` (następny).
+- **K4.5** Pokrętła: `knob-master`, `knob-spotify`, `knob-discord`, `knob-foreground` w slotach `0,0`…`3,0` **każdej** strony (główna + 4 foldery).
+- **K4.6** Ikony: każdy niepusty przycisk i pokrętło ma `States[0].Image` = nazwa pliku PNG, który leży w `Images\` tej samej strony; PNG 126×126 (pokrętła 176×112); nazwy łacińskie bez spacji; manifest pluginu bez zmian (K3.9 dalej zielone).
+- **K4.7** Zapis: profil docelowy z `StreamDockConfig.ini` (urządzenie N4V25); `DeviceUUID` / `DeviceModel` / `DeviceSerialNumber` i nazwa folderu bez zmian; `Name` = „SS-552”; `Pages.Pages` = tylko strona główna, `Pages.Current` = strona główna; poprawny JSON w UTF-8 (cyrylica); zmieniane tylko pliki w folderze profilu docelowego — inne profile, `config`, pluginy bajt w bajt; `.A.bak` / `.B.bak` nietknięte.
 - **K4.8** Determinizm: dwa uruchomienia → identyczne pliki; ID akcji i podprofili unikalne, w formacie Stream Station.
 - **K4.9** Odmowa: działa Stream Station / brak `StreamDockConfig.ini` / brak wpisu N4V25 / profil innego urządzenia / zepsuty `manifest.json` → kod ≠ 0 + log, nic nie zapisane.
 - **K4.10** CLI: `profile` rozpoznana (wielkość liter bez znaczenia); pozostałe komendy bez zmian (stare testy zielone).
@@ -439,8 +440,8 @@ Klucze: przycisk 1–5 → `0,2`…`4,2`; 6–10 → `0,1`…`4,1`; pokrętło 1
 - **R4.6** Restart Stream Station i ponowny `deploy.ps1` → układ bez zmian.
 
 ## 4.8 Ryzyka części 4
-- Stream Station może nadpisywać profil z pamięci przy wyjściu albo przywracać `.bak` (Z5) → generator tylko przy zamkniętym programie (D26); jeśli przywraca `.bak` — zapisywać też `.A.bak` / `.B.bak` (decyzja po E4.0).
-- Folder lub obrazy mogą wymagać czegoś, czego nie zrobimy z zewnątrz (np. `.mbg`) → D21.
+- Stream Station zapisuje profil na bieżąco (każda zmiana w edytorze, nawet zmiana oglądanej strony → `Pages.Current`) → generator tylko przy zamkniętym programie (D26). `.bak` nie są przywracane (Z5).
+- Wstecz na `4,1` działa tylko z pliku — w edytorze program go tam nie przeniesie; ręczna edycja folderu w programie może dodać drugi Wstecz na `0,2` (wtedy ponowny `deploy.ps1` przywraca układ).
 - Cienkie glify mogą być nieczytelne na LCD 126×126 → wariant Filled, sprawdzenie na deku w R4.5.
 - Simple Icons nie ma części marek → glif ogólny.
 - Nadpisanie usuwa z decku rezka i strony WWW (decyzja Wlada) — zostają tylko w kopii.
