@@ -23,7 +23,9 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
             if (PluginArgs.IsPluginMode(args))
             {
                 var strip = sensors is null ? null : new Strip(sensors, TimeProvider.System, Location, log);
-                return new PluginHost(Run, log, strip, Level).RunAsync(PluginArgs.Parse(args)).GetAwaiter().GetResult();
+                var icons = audio is null ? null : new StateIcons(ButtonState, log);
+                return new PluginHost(Run, log, strip, Level, icons, audio is null ? null : audio.Watch)
+                    .RunAsync(PluginArgs.Parse(args)).GetAwaiter().GetResult();
             }
             var config = ConfigLoader.Load(paths.ConfigFile);
             Execute(args[0].ToLowerInvariant(), args[1..], config);

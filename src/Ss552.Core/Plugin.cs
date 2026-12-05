@@ -60,6 +60,8 @@ public sealed record PluginEvent(string Event, string? Action, string? Context, 
 public static class PluginActions
 {
     public const string Prefix = "local.ss552.";
+    /// <summary>System 4: x2 sen, 2 s restart (D44) - nie komenda CLI, tylko gest.</summary>
+    public const string Power = Prefix + "power";
     private const string KnobPrefix = Prefix + "knob-";
 
     public static IReadOnlyList<string> KnobTargets { get; } = ["master", "spotify", "discord", "foreground"];
@@ -93,8 +95,12 @@ public static class PluginActions
 public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? strip = null, Func<string, KnobLevel>? level = null,
     StateIcons? icons = null, Func<Action, IDisposable>? watch = null, TimeProvider? time = null)
 {
-    private readonly Queue<PluginEvent> queue = new();
-    private bool closed;
+    private const string AudioEvent = "ss552.audio"; // wewnetrzne: powiadomienie Core Audio (D41)
+
+    private readonly Queue<(PluginEvent E, DateTimeOffset At)> queue = new();
+    private readonly TimeProvider clock = time ?? TimeProvider.System;
+    private readonly Gestures gestures = new();
+    private bool closed, audioQueued;
     private ClientWebSocket? ws;
 
     /// <summary>0 = host zamknal polaczenie; inny kod = brak polaczenia albo zerwane.</summary>
@@ -104,6 +110,7 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
         ws = socket;
         var worker = new Thread(Worker) { IsBackground = true, Name = "ss552-plugin" };
         if (OperatingSystem.IsWindows()) worker.SetApartmentState(ApartmentState.STA); // COM: Shell, Core Audio
+        IDisposable? watching = null;
         try
         {
             log.Info($"plugin: start, port {args.Port}");
@@ -111,6 +118,7 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
             await SendAsync(new JsonObject { ["event"] = args.RegisterEvent, ["uuid"] = args.PluginUuid });
             log.Info("plugin: zarejestrowany");
             worker.Start();
+            watching = Watch();
             await ReceiveLoop(socket);
             log.Info("plugin: koniec, Stream Station zamknela polaczenie");
             return App.Ok;
@@ -122,12 +130,38 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
         }
         finally
         {
+            try { watching?.Dispose(); }
+            catch (Exception ex) { log.Warn($"plugin: koniec zdarzen audio: {ex.Message}"); }
             lock (queue)
             {
                 closed = true;
                 Monitor.PulseAll(queue);
             }
             if (worker.IsAlive) worker.Join(TimeSpan.FromSeconds(1)); // biezaca komenda moze dokonczyc
+        }
+    }
+
+    // Bez zdarzen audio plugin dziala dalej (ikony odswieza tylko po komendach i willAppear)
+    private IDisposable? Watch()
+    {
+        if (watch is null) return null;
+        try { return watch(AudioChanged); }
+        catch (Exception ex)
+        {
+            log.Error($"plugin: zdarzenia audio niedostepne: {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
+    }
+
+    // Dowolny watek (Core Audio, MTA): tylko jedno czekajace zdarzenie w kolejce, stan czyta watek STA
+    private void AudioChanged()
+    {
+        lock (queue)
+        {
+            if (closed || audioQueued) return;
+            audioQueued = true;
+            queue.Enqueue((new PluginEvent(AudioEvent, null, null, 0), clock.GetUtcNow()));
+            Monitor.Pulse(queue);
         }
     }
 
@@ -153,36 +187,45 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
             var e = PluginEvent.Parse(text);
             if (e is null)
                 log.Warn("plugin: zly komunikat: " + (text.Length > 200 ? text[..200] : text));
-            else if (e.Event is "keyDown" or "dialRotate" or "dialDown"
-                     || (strip is not null && e.Event is "willAppear" or "willDisappear"))
+            else if (e.Event is "keyDown" or "keyUp" or "dialRotate" or "dialDown" or "willAppear" or "willDisappear")
                 lock (queue)
                 {
-                    queue.Enqueue(e);
+                    queue.Enqueue((e, clock.GetUtcNow())); // czas odbioru: gesty nie zaleza od kolejki (D43)
                     Monitor.Pulse(queue);
                 }
         }
     }
 
-    // Watek STA: komendy po kolei; obroty tego samego pokretla czekajace w kolejce -> jedna suma (D14).
-    // Z paskiem czeka najwyzej do nastepnego terminu paska i jest jedynym nadawca (D34).
+    // Watek STA: zdarzenia po kolei; obroty tego samego pokretla czekajace w kolejce -> jedna suma (D14).
+    // Czeka najwyzej do nastepnego terminu (pasek, przytrzymanie) i jest jedynym nadawca (D34).
     private void Worker()
     {
         while (true)
         {
-            PluginEvent? e = null;
+            (PluginEvent E, DateTimeOffset At)? item = null;
             lock (queue)
             {
                 while (queue.Count == 0 && !closed)
                 {
-                    if (strip is null) Monitor.Wait(queue);
-                    else if (!Monitor.Wait(queue, StripWait(strip))) break;
+                    if (Wait() is not { } wait) Monitor.Wait(queue);
+                    else if (!Monitor.Wait(queue, wait)) break;
                 }
                 if (closed) return;
-                if (queue.Count > 0) e = Next();
+                if (queue.Count > 0) item = Next();
             }
-            if (e is not null) Handle(e);
-            if (strip is not null) SendImages(strip);
+            if (item is { } i) Handle(i.E, i.At);
+            else foreach (var g in gestures.Due(clock.GetUtcNow())) Execute(g.Command, g.Context, knob: false);
+            if (strip is not null) SendImages(strip.Tick, "pasek");
+            if (icons is not null) SendImages(icons.Tick, "ikony stanu");
         }
+    }
+
+    // Najblizszy termin paska albo przytrzymania; null = czekac na zdarzenie
+    private TimeSpan? Wait()
+    {
+        TimeSpan? wait = strip is null ? null : StripWait(strip);
+        if (gestures.Next() is { } hold && (wait is null || hold - clock.GetUtcNow() < wait)) wait = hold - clock.GetUtcNow();
+        return wait < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : wait;
     }
 
     // Blad paska nie moze zabic watku (przyciski przestalyby dzialac)
@@ -201,32 +244,45 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
     }
 
     // pod blokada kolejki
-    private PluginEvent Next()
+    private (PluginEvent, DateTimeOffset) Next()
     {
-        var e = queue.Dequeue();
+        var (e, at) = queue.Dequeue();
+        if (e.Event == AudioEvent) audioQueued = false;
         if (e.Event == "dialRotate")
         {
             var ticks = e.Ticks;
-            while (queue.TryPeek(out var next) && next.Event == "dialRotate"
-                && next.Context == e.Context && next.Action == e.Action)
-                ticks += queue.Dequeue().Ticks;
+            while (queue.TryPeek(out var next) && next.E.Event == "dialRotate"
+                && next.E.Context == e.Context && next.E.Action == e.Action)
+                ticks += queue.Dequeue().E.Ticks;
             e = e with { Ticks = ticks };
         }
-        return e;
+        return (e, at);
     }
 
-    private void Handle(PluginEvent e)
+    private void Handle(PluginEvent e, DateTimeOffset at)
     {
+        if (e.Event == AudioEvent)
+        {
+            icons?.Changed();
+            return;
+        }
         if (e.Event == "willAppear")
         {
-            strip!.Appear(e.Action ?? "", e.Context ?? "");
+            strip?.Appear(e.Action ?? "", e.Context ?? "");
+            icons?.Appear(e.Action ?? "", e.Context ?? "");
             return;
         }
         if (e.Event == "willDisappear")
         {
-            strip!.Disappear(e.Context ?? "");
+            strip?.Disappear(e.Context ?? "");
+            icons?.Disappear(e.Context ?? "");
+        }
+        if (Gestures.Handles(e.Action) || e.Event == "willDisappear")
+        {
+            foreach (var g in gestures.Handle(e, at)) Execute(g.Command, g.Context, knob: false);
             return;
         }
+        if (e.Event == "keyUp") return;
 
         var command = PluginActions.Command(e);
         if (command is null)
@@ -234,7 +290,13 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
             if (e.Event != "dialRotate" || e.Ticks != 0) log.Warn($"plugin: nieznana akcja {e.Event}: {e.Action}");
             return;
         }
+        var knob = strip is not null && e.Event is "dialRotate" or "dialDown";
+        Execute(command, e.Context, knob);
+        if (knob) strip!.Knob(command[1], Level(command[1]));
+    }
 
+    private void Execute(string[] command, string? context, bool knob)
+    {
         int code;
         try { code = run(command); }
         catch (Exception ex)
@@ -242,10 +304,9 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
             log.Error($"plugin: {string.Join(' ', command)}: {ex.GetType().Name}: {ex.Message}");
             code = App.Error;
         }
-        var knob = strip is not null && e.Event is "dialRotate" or "dialDown";
         // pokretlo z paskiem: zamiast trojkata (zaslania segment) OSD "нет звука" (D29)
-        if (code != App.Ok && e.Context is not null && !knob) Send("showAlert", new JsonObject { ["event"] = "showAlert", ["context"] = e.Context });
-        if (knob) strip!.Knob(command[1], Level(command[1]));
+        if (code != App.Ok && context is not null && !knob) Send("showAlert", new JsonObject { ["event"] = "showAlert", ["context"] = context });
+        if (command[0] is "mic" or "output") icons?.Changed(); // stan od razu, bez czekania na zdarzenie (D41)
     }
 
     // Poziom do OSD; blad odczytu -> "нет звука" zamiast przerwania petli
@@ -256,13 +317,13 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
         return new KnobLevel(StripSvg.Label(target), null, false);
     }
 
-    private void SendImages(Strip s)
+    private void SendImages(Func<IReadOnlyList<StripImage>> tick, string what)
     {
         IReadOnlyList<StripImage> images;
-        try { images = s.Tick(); }
+        try { images = tick(); }
         catch (Exception ex)
         {
-            log.Error($"pasek: {ex.GetType().Name}: {ex.Message}");
+            log.Error($"{what}: {ex.GetType().Name}: {ex.Message}");
             return;
         }
         foreach (var i in images)
@@ -299,6 +360,7 @@ public static class PluginManifest
             actions.Add(Action(PluginActions.Prefix + e.Name, "SS-552: " + e.Arguments, "Keypad"));
         foreach (var t in PluginActions.KnobTargets)
             actions.Add(Action(PluginActions.Prefix + "knob-" + t, "SS-552: volume / mute " + t, "Knob"));
+        actions.Add(Action(PluginActions.Power, "SS-552: power (×2 sen, 2 s restart)", "Keypad"));
 
         var manifest = new JsonObject
         {

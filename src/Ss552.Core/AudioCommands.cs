@@ -92,7 +92,31 @@ internal sealed class AudioCommands(IPlatform platform, IAudio audio, AudioConfi
     }
 
     /// <summary>Stan ikony przycisku (D39): mic -> mic-on|mic-off|mic-brak, output -> output-sluchawki|-glosniki|-bez-arctis|-inne. Tylko odczyt.</summary>
-    public string State(string action) => throw new NotImplementedException("E6.3");
+    public string State(string action)
+    {
+        // niejednoznaczna nazwa (Find rzuca) -> stan "nie wiadomo", ikona nigdy nie rzuca
+        try
+        {
+            if (action == "mic")
+            {
+                var mic = AudioDevices.Find(audio.GetDevices(Flow.Capture), cfg.Microphone);
+                return mic is null ? "mic-brak" : audio.GetMute(mic.Id) ? "mic-off" : "mic-on";
+            }
+            if (action != "output") throw new UsageException("nieznany stan przycisku: " + action);
+            var devices = audio.GetDevices(Flow.Render);
+            var headphones = AudioDevices.Find(devices, cfg.Headphones);
+            var speakers = AudioDevices.Find(devices, cfg.Speakers);
+            var current = audio.GetDefaultId(Flow.Render, Role.Console);
+            if (current is null) return "output-inne";
+            if (current == headphones?.Id) return "output-sluchawki";
+            if (current == speakers?.Id) return headphones is null ? "output-bez-arctis" : "output-glosniki";
+            return "output-inne";
+        }
+        catch (InvalidOperationException)
+        {
+            return action == "mic" ? "mic-brak" : "output-inne";
+        }
+    }
 
     private static int Percent(float level) => (int)Math.Round(level * 100);
 

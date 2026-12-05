@@ -11,9 +11,30 @@ public sealed class FileLog(string path)
     public void Warn(string message) => Write("WRN", message);
     public void Error(string message) => Write("ERR", message);
 
+    private readonly object gate = new();
+    private string? last;
+    private int repeats;
+
+    // Kolejne identyczne wpisy -> jeden + licznik przed nastepnym innym (D47: obroty pokretla bez dzwieku)
     private void Write(string level, string message)
     {
-        var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{level}] {message.ReplaceLineEndings(" | ")}{Environment.NewLine}";
+        var text = $"[{level}] {message.ReplaceLineEndings(" | ")}";
+        lock (gate)
+        {
+            if (text == last)
+            {
+                repeats++;
+                return;
+            }
+            if (repeats > 0) Append($"[INF] poprzedni wpis powtorzony {repeats} razy");
+            (last, repeats) = (text, 0);
+            Append(text);
+        }
+    }
+
+    private void Append(string text)
+    {
+        var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {text}{Environment.NewLine}";
         // Kilka prob: dwa szybkie nacisniecia = dwa procesy piszace naraz
         for (var attempt = 0; attempt < 3; attempt++)
         {
