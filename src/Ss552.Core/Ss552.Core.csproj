@@ -10,6 +10,8 @@
     <InternalsVisibleTo Include="Ss552.Tests" />
     <!-- ikona pluginu: PluginManifest.Write kopiuje ja do folderu .sdPlugin -->
     <EmbeddedResource Include="plugin-icon.png" LogicalName="Ss552.Core.icon.png" />
+    <!-- ikony profilu (D22): ProfileWriter kopiuje je do Images\ stron -->
+    <EmbeddedResource Include="..\..\assets\ikony\*.png" LogicalName="Ss552.Core.ikony.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

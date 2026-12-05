@@ -66,7 +66,7 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
             case "shortcuts": Shortcuts(); break;
             case "diag": Diag(c); break;
             case "plugin-manifest": PluginManifest.Write(Arg(rest, "plugin-manifest <folder>")); break;
-            case "profile": ProfileWriter.Write(Arg(rest, "profile <folder StreamDock>"), platform); break;
+            case "profile": log.Info("profile: zapisano " + ProfileWriter.Write(Arg(rest, "profile <folder StreamDock>"), platform)); break;
             default: throw new UsageException("nieznana komenda: " + command);
         }
     }

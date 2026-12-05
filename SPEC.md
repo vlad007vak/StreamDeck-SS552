@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 (`feature/profil`): SPEC przyjęty 2026-12-04, zwiad E4.0 ✅ (§4.0, Z1–Z5); E4.1 ✅ (styl A, 50 ikon w `assets/ikony/`); następny krok E4.2 — szkielet i testy K4.x.**
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 (`feature/profil`): SPEC przyjęty 2026-12-04, zwiad E4.0 ✅ (§4.0, Z1–Z5); E4.1 ✅ (styl A, 50 ikon w `assets/ikony/`), E4.2 ✅, E4.3 ✅ (367/367); następny krok E4.4 — wdrożenie przy Wladzie + R4.x.**
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -416,7 +416,9 @@ Klucze: przycisk 1–5 → `0,2`…`4,2`; 6–10 → `0,1`…`4,1`; pokrętło 1
 - **E4.1** Styl ikon: pobranie glifów (po „да”), `tools/ikony`, podgląd ~6 ikon w 2 wariantach (np. A — grafitowe tło + biały glif; B — grafitowe tło + glif w kolorze strony) → Wlad wybiera.
   - *Stan 2026-12-05:* glify pobrane, `Rysuj-Ikony.ps1 -Podglad` → `tools/ikony/podglad.png` (9 ikon): **A** — grafitowe tło + glif w akcencie strony z poświatą; **B** — kafel w gradiencie akcentu + biały glif z cieniem. **✅ Wlad wybrał A**; pełny zestaw w `assets/ikony/` (50 PNG).
 - **E4.2** Szkielet: `ProfileLayout`, `ProfileWriter` (zaślepki), komenda `profile`, testy K4.1–K4.10 (czerwone); stare 302 zielone.
+  - *✅ 2026-12-05 (`b2f2e55`):* 65 nowych testów (`K4_00_Profil.cs` — fałszywy `StreamDock` jak u Wlada po E4.0), 64 czerwone, 1 zielony na zaślepce (`profile` bez folderu → Usage); stare 302 zielone.
 - **E4.3** Kod → zielone (testów nie zmieniać); pełny zestaw ikon w wybranym stylu.
+  - *✅ 2026-12-05:* `Profile.cs` — `ProfileLayout` (§4.4) + `ProfileWriter`; ikony osadzone w Core (`Ss552.Core.ikony.*`); `deploy.ps1` woła `ss552 profile "<StreamDock>"` po manifeście pluginu. **367/367** zielone, testów nie zmieniano. Próba na kopii prawdziwego profilu (scratch, prawdziwy ini z podmienioną ścieżką): kod 0, układ i obrazy jak w §4.4.
 - **E4.4** `deploy.ps1` z `profile`; wdrożenie przy Wladzie; R4.x.
 - **E4.5** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, „ok” → scalenie do `main`.
 
@@ -430,7 +432,7 @@ Klucze: przycisk 1–5 → `0,2`…`4,2`; 6–10 → `0,1`…`4,1`; pokrętło 1
 - **K4.7** Zapis: profil docelowy z `StreamDockConfig.ini` (urządzenie N4V25); `DeviceUUID` / `DeviceModel` / `DeviceSerialNumber` i nazwa folderu bez zmian; `Name` = „SS-552”; `Pages.Pages` = tylko strona główna, `Pages.Current` = strona główna; poprawny JSON w UTF-8 (cyrylica); zmieniane tylko pliki w folderze profilu docelowego — inne profile, `config`, pluginy bajt w bajt; `.A.bak` / `.B.bak` nietknięte.
 - **K4.8** Determinizm: dwa uruchomienia → identyczne pliki; ID akcji i podprofili unikalne, w formacie Stream Station.
 - **K4.9** Odmowa: działa Stream Station / brak `StreamDockConfig.ini` / brak wpisu N4V25 / profil innego urządzenia / zepsuty `manifest.json` → kod ≠ 0 + log, nic nie zapisane.
-- **K4.10** CLI: `profile` rozpoznana (wielkość liter bez znaczenia); pozostałe komendy bez zmian (stare testy zielone).
+- **K4.10** CLI: `profile <folder StreamDock>` rozpoznana (wielkość liter bez znaczenia), brak folderu → Usage; pozostałe komendy bez zmian (stare testy zielone). *(E4.2: folder podawany jawnie — `deploy.ps1` przekazuje `%APPDATA%\HotSpot\StreamDock`, test nigdy nie trafi w prawdziwy profil; K4.9 dodatkowo: profil spoza `<StreamDock>\profiles` → odmowa.)*
 
 ## 4.7 Ręczne kontrole
 - **R4.1** Po `deploy.ps1` deck = tabela §4.4 (każdy przycisk każdej strony).
@@ -445,6 +447,7 @@ Klucze: przycisk 1–5 → `0,2`…`4,2`; 6–10 → `0,1`…`4,1`; pokrętło 1
 - Wstecz na `4,1` działa tylko z pliku — w edytorze program go tam nie przeniesie; ręczna edycja folderu w programie może dodać drugi Wstecz na `0,2` (wtedy ponowny `deploy.ps1` przywraca układ).
 - Cienkie glify mogą być nieczytelne na LCD 126×126 → wariant Filled, sprawdzenie na deku w R4.5.
 - Simple Icons nie ma części marek → glif ogólny.
+- Obraz pokrętła pluginu z `Images\` profilu (176×112) nie był sprawdzony w E4.0 (Z4 — tylko przycisk); jeśli pasek go nie pokaże → R4.3/R4.5, zapas: ścieżka względem folderu pluginu (Z4 ✅ dla `ikony/x.png`).
 - Nadpisanie usuwa z decku rezka i strony WWW (decyzja Wlada) — zostają tylko w kopii.
 
 ## 4.9 Czego nie zmieniać w części 4 (oprócz §5)

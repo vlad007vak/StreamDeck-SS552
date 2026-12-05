@@ -1,5 +1,5 @@
 # Wdrozenie ss552.exe: testy -> publish do %LOCALAPPDATA%\StreamDeckSS552\app -> skroty .lnk
-#   -> plugin Stream Station (D16): Wlad zamyka Stream Station z zasobnika -> kopia StreamDock -> folder pluginu + manifest -> start
+#   -> plugin Stream Station (D16): Wlad zamyka Stream Station z zasobnika -> kopia StreamDock -> folder pluginu + manifest -> profil SS-552 (D26) -> start
 # Uzycie (zwykly uzytkownik, bez admina):  powershell -ExecutionPolicy Bypass -File deploy.ps1
 param(
     [string]$Cel = (Join-Path $env:LOCALAPPDATA 'StreamDeckSS552\app')
@@ -45,6 +45,10 @@ try {
     Copy-Item (Join-Path $Cel '*') $plugin -Recurse -Force
     $p = Start-Process -FilePath (Join-Path $plugin 'ss552.exe') -ArgumentList 'plugin-manifest', "`"$plugin`"" -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "ss552 plugin-manifest: kod $($p.ExitCode)" }
+
+    # profil SS-552 (D26): Stream Station zamknieta, kopia zrobiona wyzej
+    $p = Start-Process -FilePath $exe -ArgumentList 'profile', "`"$sd`"" -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "ss552 profile: kod $($p.ExitCode) - szczegoly w $env:APPDATA\StreamDeckSS552\log.txt" }
 }
 finally {
     Start-Process $ss # Stream Station wraca takze po bledzie
