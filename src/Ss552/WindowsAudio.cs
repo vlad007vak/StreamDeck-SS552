@@ -123,7 +123,103 @@ internal sealed class WindowsAudio : IAudio
 
     public void SetSessionMute(string key, bool mute) => Check(Session(key).SetMute(mute, 0));
 
-    public IDisposable Watch(Action changed) => throw new NotImplementedException("E6.4");
+    public IDisposable Watch(Action changed) => new Watcher(changed);
+
+    /// <summary>Zdarzenia Core Audio (D41): zmiany urzadzen + mute / glosnosc kazdego aktywnego mikrofonu.
+    /// Callbacki przychodza na watkach MTA; wlasny enumerator (nie dzielony z watkiem STA komend).</summary>
+    private sealed class Watcher : IMMNotificationClient, IDisposable
+    {
+        private readonly Action changed;
+        private readonly IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorClass();
+        private readonly List<(IAudioEndpointVolume Endpoint, VolumeCallback Callback)> microphones = [];
+        private readonly object gate = new();
+        private bool disposed;
+
+        public Watcher(Action changed)
+        {
+            this.changed = changed;
+            Check(enumerator.RegisterEndpointNotificationCallback(this));
+            try { Refresh(); }
+            catch { Dispose(); throw; } // bez wiszacej rejestracji
+        }
+
+        // Nowa lista mikrofonow; nigdy w callbacku IMMNotificationClient (dokumentacja zabrania rejestracji tam)
+        private void Refresh()
+        {
+            lock (gate)
+            {
+                if (disposed) return;
+                UnregisterMicrophones();
+                Check(enumerator.EnumAudioEndpoints((int)Flow.Capture, DEVICE_STATE_ACTIVE, out var collection));
+                try
+                {
+                    Check(collection.GetCount(out var count));
+                    for (uint i = 0; i < count; i++)
+                    {
+                        Check(collection.Item(i, out var device));
+                        try
+                        {
+                            var iid = typeof(IAudioEndpointVolume).GUID;
+                            if (device.Activate(ref iid, CLSCTX_ALL, 0, out var obj) < 0) continue;
+                            var endpoint = (IAudioEndpointVolume)obj;
+                            var callback = new VolumeCallback(changed);
+                            if (endpoint.RegisterControlChangeNotify(callback) < 0) { Release(endpoint); continue; }
+                            microphones.Add((endpoint, callback)); // zyje do Unregister - inaczej brak zdarzen
+                        }
+                        finally { Release(device); }
+                    }
+                }
+                finally { Release(collection); }
+            }
+        }
+
+        private void UnregisterMicrophones()
+        {
+            foreach (var (endpoint, callback) in microphones)
+            {
+                endpoint.UnregisterControlChangeNotify(callback);
+                Release(endpoint);
+            }
+            microphones.Clear();
+        }
+
+        private void DevicesChanged()
+        {
+            changed();
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { Refresh(); }
+                catch (Exception) { } // urzadzenie znika w trakcie - nastepne zdarzenie odswiezy
+            });
+        }
+
+        public int OnDeviceStateChanged(string id, uint state) { DevicesChanged(); return S_OK; }
+        public int OnDeviceAdded(string id) { DevicesChanged(); return S_OK; }
+        public int OnDeviceRemoved(string id) { DevicesChanged(); return S_OK; }
+        public int OnDefaultDeviceChanged(int flow, int role, string? id) { changed(); return S_OK; }
+        public int OnPropertyValueChanged(string id, PROPERTYKEY key) => S_OK; // nazwy i formaty - bez wplywu na ikony
+
+        public void Dispose()
+        {
+            lock (gate)
+            {
+                if (disposed) return;
+                disposed = true;
+                UnregisterMicrophones();
+                enumerator.UnregisterEndpointNotificationCallback(this);
+                Release(enumerator);
+            }
+        }
+    }
+
+    private sealed class VolumeCallback(Action changed) : IAudioEndpointVolumeCallback
+    {
+        public int OnNotify(nint data)
+        {
+            changed();
+            return S_OK;
+        }
+    }
 
     private ISimpleAudioVolume Session(string key)
     {
@@ -226,6 +322,24 @@ internal sealed class WindowsAudio : IAudio
         [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
         [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
         [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
+        [PreserveSig] int RegisterEndpointNotificationCallback(IMMNotificationClient client);
+        [PreserveSig] int UnregisterEndpointNotificationCallback(IMMNotificationClient client);
+    }
+
+    [ComImport, Guid("7991EEC9-7E89-4D85-8390-6C703CEC60C0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMNotificationClient
+    {
+        [PreserveSig] int OnDeviceStateChanged([MarshalAs(UnmanagedType.LPWStr)] string id, uint state);
+        [PreserveSig] int OnDeviceAdded([MarshalAs(UnmanagedType.LPWStr)] string id);
+        [PreserveSig] int OnDeviceRemoved([MarshalAs(UnmanagedType.LPWStr)] string id);
+        [PreserveSig] int OnDefaultDeviceChanged(int flow, int role, [MarshalAs(UnmanagedType.LPWStr)] string? id);
+        [PreserveSig] int OnPropertyValueChanged([MarshalAs(UnmanagedType.LPWStr)] string id, PROPERTYKEY key);
+    }
+
+    [ComImport, Guid("657804FA-D6AD-4496-8A60-352752AF4F89"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioEndpointVolumeCallback
+    {
+        [PreserveSig] int OnNotify(nint data);
     }
 
     [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -254,8 +368,8 @@ internal sealed class WindowsAudio : IAudio
     [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IAudioEndpointVolume
     {
-        [PreserveSig] int RegisterControlChangeNotify(nint notify);
-        [PreserveSig] int UnregisterControlChangeNotify(nint notify);
+        [PreserveSig] int RegisterControlChangeNotify(IAudioEndpointVolumeCallback notify);
+        [PreserveSig] int UnregisterControlChangeNotify(IAudioEndpointVolumeCallback notify);
         [PreserveSig] int GetChannelCount(out uint count);
         [PreserveSig] int SetMasterVolumeLevel(float levelDb, nint context);
         [PreserveSig] int SetMasterVolumeLevelScalar(float level, nint context);
