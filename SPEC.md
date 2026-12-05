@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. Następna — część 5 (pokrętła i pasek).
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 (`feature/pasek`, od 2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; SPEC części 5 czeka na „ok”.
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -56,7 +56,7 @@ Każda część: szczegółowy SPEC (części 1–4 poniżej; 5–9 — zarys, s
 | Główna 5, 6 — Spotify play/next | wbudowane Multimedia | 4 |
 | Główna 8–10 — strony | wbudowany Folder | 4 |
 | Pokrętła 1–4 | `volume <cel> ±n`, `mute <cel>`; w pluginie obrót/naciśnięcie | 2; 5 |
-| Pasek (tryby A/B, tapy, swipe) | plugin | 5 |
+| Pasek (stale informacje + % po obrocie / naciśnięciu; tapy i swipe usunięte z UKLAD 2026-12-05) | plugin | 5 |
 | Gry 1–3 — Steam, Epic, Discord | `app steam|epic|discord` | 1 |
 | Gry 4 — Cooler Boost | pomocnik WMI + zadanie | 7 |
 | Gry 5 — demonstracja ekranu Discord | UI Automation; zapas: tylko okno wyboru | 9 |
@@ -102,7 +102,7 @@ Każda część: szczegółowy SPEC (części 1–4 poniżej; 5–9 — zarys, s
 - **MSI_ACPI**: metody ACPI nie są bezpieczne wątkowo, MSI Center pyta równolegle; zadanie „z najwyższymi uprawnieniami” to furtka obejścia UAC → pomocnik tylko w `C:\Program Files\…` (zapis tylko dla admina), wąskie komendy.
 - **Discord UIA** kruche (aktualizacje, język) i drzewo „rozgrzewa się” kilka sekund → nazwy elementów w konfigu, zapas (b).
 - **Kolejność ekranów**: Windows wymienia najpierw ekran laptopa (`DISPLAY1`), XV272U jest główny (`DISPLAY5`) → „Экран 1” w Discordzie może być laptopem; kalibracja w części 9.
-- **Temperatura CPU** bez admina i bez WinRing0 zwykle niedostępna → decyzja w części 5 (np. obciążenie CPU, temperatura GPU z NVML; temperatura CPU z EC przez pomocnika z części 7).
+- **Temperatura CPU** bez admina i bez WinRing0 zwykle niedostępna → decyzja (część 5, Wlad 2026-12-05): na pasku obciążenie CPU, GPU % i temperatura z NVML; temperatura CPU — część 7 (EC przez pomocnika), jeśli EC ją podaje.
 - **Klawisze multimedialne** trafiają do ostatniego aktywnego odtwarzacza (UKLAD, Główna 5).
 - **Start .NET** ~0,1–0,2 s na komendę CLI (do czasu pluginu).
 
@@ -457,12 +457,76 @@ Protokołu i logiki pluginu z części 3 (poza ikonami w manifeście); `StreamDo
 
 ---
 
-# Części 5–9 — zarys (szczegóły i numery K przy starcie części)
+# Część 5 — Pokrętła i pasek (`feature/pasek`)
 
-## Część 5 — Pokrętła i pasek (`feature/pasek`)
-- Pokrętła 1–4: obrót ±2 %/klik, naciśnięcie = mute (już w części 3). Tryb A: podpisy i % („Общая 45%”, „Spotify 30%”, „Discord 80%”, „Игра 60%”/nazwa programu). Tryb B: zegar, pogoda Koszalin (Open-Meteo, bez klucza), obciążenie CPU/GPU, temperatura GPU (NVML), temperatura CPU — decyzja (ryzyko §6). Obraz segmentu 176×112, `setImage` z ograniczeniem częstotliwości (§3.7).
-- **Do decyzji Wlada (zmiana UKLAD):** pasek nie wysyła tapów do pluginu (§3.0), więc „podwójny tap = zmiana trybu” i „pojedynczy tap = naciśnięcie pokrętła” są niewykonalne; swipe działa tylko jako wbudowane przełączanie stron. Warianty: (a) tryb B domyślnie, obrót pokrętła pokazuje % na ~3 s i wraca do B; (b) zmiana trybu osobnym przyciskiem; (c) tylko tryb A, informacje na przyciskach.
-- Zarys K: przełączanie trybów na fałszywym zegarze; formatowanie tekstów (skracanie nazwy programu); ograniczenie częstotliwości obrazów.
+> Decyzje Wlada (2026-12-05, wszystkie wg rekomendacji; `UKLAD.md` zmieniony za jego „да”): **(a)** pasek stale pokazuje informacje, obrót / naciśnięcie pokrętła pokazuje na ~3 s głośność tego pokrętła; tapy i „swipe → główna” **usunięte z UKLAD** (nie docierają do pluginu, §3.0; `SlideSwitchMode` bez zmian); segmenty: **zegar | pogoda | CPU | GPU**, temperatura CPU — w części 7; pogoda — **ikona + temperatura**, „да” na pobranie glifów pogody (Fluent UI 1.1.347, jsDelivr).
+
+## 5.0 Stan wyjściowy
+- Sonda (§3.0): tapów i swipe brak; `setImage` akcji `Knob` = obraz segmentu paska nad pokrętłem, 176×112; SVG (`data:image/svg+xml;base64`) działa na przycisku; nowy obraz z widocznym opóźnieniem (USB).
+- Plugin Discord od Mirabox (`com.hotspot.streamdock.discord`, tylko odczyt) rysuje głośność na pasku właśnie tak: SVG 176×112 z `<text>` (Arial, pogrubiony), glifem i paskiem z `<rect>` → tekst w SVG na pasku działa. Host renderuje przez **Qt5Svg** (`Qt5Svg.dll` w folderze programu) = SVG Tiny 1.2: gradienty tak, **filtry (rozmycie, poświata) nie**.
+- Część 4: w profilu pokrętła mają statyczne obrazy 176×112 (`knob-*.png`, akcent strony głównej #8B5CF6) — zostają jako obraz, zanim plugin się zarejestruje (~1,4 s).
+- Sprzęt: Intel UHD + RTX 4050 Laptop (Optimus), `C:\Windows\System32\nvml.dll` jest; monitor XV272U podłączony do karty NVIDIA.
+
+## 5.1 Cel
+Pasek nad pokrętłami żyje: stale 4 segmenty informacji (zegar, pogoda w Koszalinie, CPU, GPU), a po obrocie / naciśnięciu pokrętła jego segment na ~3 s pokazuje głośność tego celu („Общая 45%”, „Spotify 30%”, „Discord 80%”, nazwa programu z przodu), potem wraca do informacji.
+
+## 5.2 Granice
+**Wchodzi:** rysowanie segmentów (SVG w Core), stan paska w pluginie (widoczne konteksty pokręteł, OSD 3 s, odświeżanie, ograniczenie częstotliwości), odczyt poziomu głośności celu, źródła danych (zegar, CPU, GPU przez NVML, pogoda Open-Meteo), nowe klucze `weather` w konfigu, glify pogody i wyciszenia, podgląd wyglądu → wybór Wlada.
+**Nie wchodzi:** tapy, swipe (niewykonalne, UKLAD zmieniony); temperatura CPU (część 7); ikony stanu przycisków i gesty (6); zmiany profilu i manifestu pluginu (statyczne obrazy pokręteł z części 4 zostają); pokazywanie zmian głośności zrobionych poza deckiem (mikser Windows) — % tylko po zdarzeniu pokrętła; Property Inspector; `SlideSwitchMode`.
+
+## 5.3 Decyzje części 5
+- **D27** Segment = SVG 176×112 (`viewBox 0 0 176 112`) generowany w Core, wysyłany `setImage` jako `data:image/svg+xml;base64` (jak Mirabox). Tylko elementy SVG Tiny (bez `<filter>`), tekst `font-family="Arial"`, styl A z części 4: grafitowe tło, akcent #8B5CF6, „poświata” = gradient radialny (nie rozmycie). Glify (`d` ścieżek Fluent / Simple Icons) osadzone w Core jako zasoby — te same co w ikonach części 4 + pogoda + głośnik wyciszony. Ostateczny wygląd — po podglądzie (E5.1).
+- **D28** Segment w trybie informacji zależy od pokrętła (= kolumny, D24): `knob-master` → zegar (`21:47` + `пт 05.12`), `knob-spotify` → pogoda (ikona + `3°` + krótki opis po rosyjsku), `knob-discord` → `CPU` + `%` + pasek, `knob-foreground` → `GPU` + `%` + temperatura `°`. Brak danych → `—`.
+- **D29** OSD po zdarzeniu pokrętła: po wykonaniu komendy (`volume` / `mute`, K3.5 bez zmian) plugin czyta poziom celu i segment tego pokrętła pokazuje: podpis (`Общая`, `Spotify`, `Discord`, nazwa programu z przodu), glif, `45%` i pasek; wyciszony → glif wyciszenia + `выкл`; brak sesji → `нет звука`. OSD trwa **3 s od ostatniego** zdarzenia tego pokrętła (stała w kodzie), potem informacja. Inne pokrętła bez zmian. Błąd komendy → `showAlert` jak w K3.6 + OSD z tym, co da się odczytać.
+- **D30** Odczyt poziomu (tylko odczyt, bez `Set*`): `master` = głośność / wyciszenie domyślnego wyjścia; `spotify`, `discord`, `foreground` = sesje celu wybrane jak w `volume` (K2.3, K2.4): % = najgłośniejsza sesja (tak jak liczy `volume`), wyciszony = wszystkie sesje wyciszone. Nazwa dla `foreground` = nazwa procesu z dużej litery, > 12 znaków → 11 + `…`; brak procesu → `Игра`.
+- **D31** Konteksty: plugin zapamiętuje widoczne akcje pokręteł (`willAppear` → dodaj + od razu obraz, `willDisappear` → usuń). Obrazy tylko dla widocznych kontekstów `knob-*`, nigdy dla przycisków. Na każdej stronie (główna + foldery, D24) działa tak samo.
+- **D32** Ograniczenie (§3.7): dla każdego kontekstu obraz wysyłany tylko, gdy się zmienił, i nie częściej niż co 100 ms; po serii wysyłany ostatni stan (wartość końcowa nigdy nie ginie).
+- **D33** Odświeżanie: zegar — przy zmianie minuty; CPU i GPU — co 2 s; pogoda — przy starcie i co 15 min. Odczyt CPU / GPU tylko, gdy widoczny jest jakiś segment. Pogoda: błąd → zostaje ostatnia wartość + `[WARN]` w logu; wartość starsza niż 1 h albo brak → `—`. Zapytanie HTTP (limit 10 s) poza wątkiem STA — powolna sieć nie opóźnia pokręteł.
+- **D34** Jeden nadawca: wszystkie wiadomości (obrazy, `showAlert`) wysyła wątek STA — czeka na kolejkę z limitem czasu do najbliższego terminu (koniec OSD, odświeżenie, 100 ms). Do kolejki trafiają też `willAppear` / `willDisappear`. Blokada przy `SendAsync` niepotrzebna (zamyka `shortcut:` z części 3).
+- **D35** Źródła danych — interfejs `ISensors` (Core; Windows w `Ss552`): CPU % z `GetSystemTimes` (różnica między odczytami), GPU % i temperatura z NVML (`nvml.dll`, P/Invoke; brak biblioteki / błąd → brak danych, bez wyjątku), HTTP GET (pogoda). Bez admina, bez nowych pakietów (D10). Parsowanie odpowiedzi Open-Meteo i mapowanie kodu WMO → glif + opis — w Core.
+- **D36** Pogoda: `https://api.open-meteo.com/v1/forecast?latitude=<lat>&longitude=<lon>&current=temperature_2m,weather_code,is_day` — na zewnątrz idą tylko współrzędne. Konfig (zgodnie wstecz, §5.10): nowa sekcja `"weather": { "latitude": 54.19, "longitude": 16.17 }` (Koszalin; przy przeprowadzce — zmiana w konfigu). Kody WMO: 0 ясно (słońce / księżyc wg `is_day`), 1–2 облачно с прояснениями (słońce / księżyc z chmurą), 3 пасмурно, 45/48 туман, 51–57 морось, 61–67 i 80–82 дождь, 71–77 i 85–86 снег, 95–99 гроза, inne → chmura + `—`.
+
+## 5.4 Zadania i kolejność
+- **E5.0** Stan wyjściowy (§5.0) ✅ 2026-12-05.
+- **E5.1** Glify pogody i wyciszenia (pobranie — „да” jest) do `tools/ikony/glify/fluent/` (+ `ZRODLA.md`); podgląd: makiety SVG wszystkich rodzajów segmentu (zegar, pogoda dzień / noc, CPU, GPU, OSD: zwykły, wyciszony, brak sesji, długa nazwa) tylko z elementami SVG Tiny → PNG (Edge headless) → Wlad wybiera / poprawia wygląd.
+- **E5.2** Szkielet (zaślepki): `ISensors`, rysowanie segmentów, stan paska, pogoda, odczyt poziomu; testy K5.1–K5.9 (czerwone); stare 367 zielone.
+- **E5.3** Kod Core → zielone (testów nie zmieniać).
+- **E5.4** Windows: `ISensors` (`GetSystemTimes`, NVML, HTTP), przekazanie do pluginu; `deploy.ps1` przy Wladzie; R5.x.
+- **E5.5** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, TODO, README; „ok” → fast-forward do `main`.
+
+## 5.5 Kryteria gotowości
+- **K5.1** Segment informacji: zegar dla zadanego czasu → `21:47` i `пт 05.12` (dni tygodnia po rosyjsku: пн…вс); pogoda → temperatura zaokrąglona z `°` (też ujemna), opis i glif wg kodu WMO i `is_day` (D36); CPU → `12%` + pasek proporcjonalny; GPU → `30%` i `54°`; brak danych → `—`.
+- **K5.2** Segment OSD: podpis wg celu (D29, D30), `45%` + pasek proporcjonalny (0 % → pusty, 100 % → pełny), wyciszony → `выкл` + glif wyciszenia, brak sesji → `нет звука`; długa nazwa programu skrócona do 12 znaków z `…`.
+- **K5.3** SVG: poprawny XML, `width 176`, `height 112`, `viewBox 0 0 176 112`, bez `<filter>`; znaki `& < > "` w tekstach (nazwa programu) zakodowane; `data:image/svg+xml;base64,` dekoduje się z powrotem do tego samego SVG (UTF-8, cyrylica).
+- **K5.4** Odczyt poziomu: `master` = głośność i wyciszenie domyślnego wyjścia; `spotify` / `discord` / `foreground` = sesje celu jak w K2.3 / K2.4 (najgłośniejsza; wyciszony tylko, gdy wszystkie); brak sesji → brak % (bez wyjątku); fałszywy `IAudio` nie notuje żadnego `Set*`.
+- **K5.5** Stan paska (fałszywy zegar): `willAppear` pokrętła → od razu obraz informacji dla tego kontekstu; `willDisappear` → koniec obrazów dla niego; zdarzenie pokrętła → OSD na jego widocznych kontekstach; po 3 s od **ostatniego** zdarzenia → informacja; kolejne zdarzenie przedłuża; inne pokrętła bez zmian; akcje przycisków nigdy nie dostają obrazu.
+- **K5.6** Ograniczenie: ten sam obraz nie jest wysyłany ponownie; ≤ 1 obraz na kontekst na 100 ms; po serii obrotów ostatnio wysłany obraz = stan końcowy.
+- **K5.7** Odświeżanie (fałszywy zegar i `ISensors`): zegar zmienia obraz przy zmianie minuty, nie częściej; CPU / GPU czytane co 2 s i tylko przy widocznym segmencie; pogoda przy starcie i co 15 min; błąd pogody → ostatnia wartość + log; starsza niż 1 h → `—`; zawieszone zapytanie pogody nie opóźnia obsługi pokręteł.
+- **K5.8** Pogoda: prawdziwa próbka odpowiedzi Open-Meteo → temperatura, kod, `is_day`; zepsuty JSON / brak pól → brak danych bez wyjątku; adres zawiera współrzędne z konfigu w formacie z kropką (`54.19`, nie `54,19`) i tylko pola `current` z D36.
+- **K5.9** Plugin (fałszywa Stream Station): `willAppear` `knob-*` → `{"event":"setImage","context":…,"payload":{"image":"data:image/svg+xml;base64,…","target":0}}`; `dialRotate` → komenda `volume` jak w K3.5, potem `setImage` z OSD; `keyDown` przycisków → bez `setImage`; wszystkie wiadomości z jednego wątku; testy K3.1–K3.10 zielone bez zmian.
+- **K5.10** Konfig: `weather.latitude` / `weather.longitude` z domyślnymi wartościami Koszalina w szablonie; stary `config.json` bez sekcji `weather` → wartości domyślne; zły typ → błąd z nazwą klucza (K1.2).
+
+## 5.6 Ręczne kontrole
+- **R5.1** Po `deploy.ps1` pasek: zegar zgodny z zegarem Windows, pogoda zgodna z rzeczywistością, CPU ~ Menedżer zadań, GPU % i temperatura ~ Menedżer zadań; czytelne na deku (ocena Wlada).
+- **R5.2** Każde pokrętło: obrót → % na swoim segmencie, powrót po ~3 s; szybki obrót płynny, bez narastającego opóźnienia, wartość końcowa = mikser Windows; naciśnięcie → `выкл` / powrót.
+- **R5.3** W folderach (Gry, System, Nauka, Kod) to samo; po wejściu / wyjściu z folderu pasek od razu aktualny.
+- **R5.4** `foreground` w programie / grze: nazwa programu na segmencie.
+- **R5.5** Proces `ss552` w spoczynku: CPU ~0 % w Menedżerze zadań; restart Stream Station → pasek wraca.
+- **R5.6** (opcjonalnie, na baterii bez monitora) dyskretna karta usypia mimo odczytu NVML — jeśli nie, wracam z wariantami.
+
+## 5.7 Ryzyka części 5
+- Qt5Svg nie zna filtrów i części CSS → podgląd E5.1 tylko z elementami SVG Tiny; coś nie wyświetli się na deku → uproszczenie SVG.
+- NVML na laptopie z Optimus może nie dawać karcie zasnąć (bateria, bez monitora) → R5.6; zapas: odczyt GPU tylko na zasilaczu albo bez GPU.
+- `showAlert` na pokrętle + `setImage` — kolejność na pasku nieznana → R5.2.
+- Opóźnienie USB przy szybkim obrocie → D32 (100 ms, ostatni stan), R5.2.
+- Open-Meteo niedostępne / brak sieci → `—`, plugin działa dalej.
+
+## 5.8 Czego nie zmieniać w części 5 (oprócz §5)
+Zachowania komend i kolejki z części 3 (K3.1–K3.10, sklejanie obrotów, `showAlert`); manifestu pluginu (K3.9); profilu i ikon z części 4 (K4.x); `StreamDockConfig.ini`; cudzych pluginów; `UKLAD.md` poza zmianą z 2026-12-05; istniejących kluczy `config.json`.
+
+---
+
+# Części 6–9 — zarys (szczegóły i numery K przy starcie części)
 
 ## Część 6 — Stany i gesty (`feature/gesty`)
 - Ikony stanu: mikrofon (czerwona — wyłączony, zielona — włączony), wyjście (słuchawki / głośniki / „brak Arctis”) — przez `setImage` (nie `setState`, §3.0), odświeżanie zdarzeniami Core Audio, nie odpytywaniem.
