@@ -79,8 +79,9 @@ public class K5_09_Plugin
         Assert.Throws<TimeoutException>(() => run.Server.Next(TimeSpan.FromMilliseconds(500)));
     }
 
+    // Zmiana 2026-12-05 (R5.2, Wlad): trojkat showAlert zaslania segment paska - pokretla tylko OSD
     [Fact]
-    public async Task BladKomendy_ShowAlert_IOsd()
+    public async Task BladKomendyPokretla_OsdBezShowAlert()
     {
         await using var run = await PasekRun.StartAsync(t => new KnobLevel(StripSvg.Label(t), null, false));
         run.Handler = _ => App.Error;
@@ -88,16 +89,26 @@ public class K5_09_Plugin
         run.NextImage("ctx-discord");
 
         await run.SendAsync(Probki.Rotate("discord", 1));
-        var events = new List<string>();
-        for (var i = 0; i < 2; i++)
-        {
-            var m = JsonNode.Parse(run.Server.Next(PasekRun.Timeout))!.AsObject();
-            events.Add((string)m["event"]!);
-            if ((string?)m["event"] == "setImage") Assert.Contains("нет звука", Pasek.Texts((string)m["payload"]!["image"]!));
-        }
+        var m = JsonNode.Parse(run.Server.Next(PasekRun.Timeout))!.AsObject();
 
-        Assert.Contains("showAlert", events);
-        Assert.Contains("setImage", events);
+        Assert.Equal("setImage", (string?)m["event"]);
+        Assert.Contains("нет звука", Pasek.Texts((string)m["payload"]!["image"]!));
+        await run.SendAsync(Probki.Dial("discord"));
+        run.WaitForCalls(2);
+        Assert.DoesNotContain(run.Server.All, s => s.Contains("showAlert"));
+    }
+
+    [Fact]
+    public async Task BladKomendyPrzycisku_ShowAlertJakDotad()
+    {
+        await using var run = await PasekRun.StartAsync();
+        run.Handler = _ => App.Error;
+
+        await run.SendAsync(Probki.Key("vs", "k-vs"));
+        var m = JsonNode.Parse(run.Server.Next(PasekRun.Timeout))!.AsObject();
+
+        Assert.Equal("showAlert", (string?)m["event"]);
+        Assert.Equal("k-vs", (string?)m["context"]);
     }
 
     [Fact]

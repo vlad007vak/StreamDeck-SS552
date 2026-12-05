@@ -238,8 +238,10 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
             log.Error($"plugin: {string.Join(' ', command)}: {ex.GetType().Name}: {ex.Message}");
             code = App.Error;
         }
-        if (code != App.Ok && e.Context is not null) Send("showAlert", new JsonObject { ["event"] = "showAlert", ["context"] = e.Context });
-        if (strip is not null && e.Event is "dialRotate" or "dialDown") strip.Knob(command[1], Level(command[1]));
+        var knob = strip is not null && e.Event is "dialRotate" or "dialDown";
+        // pokretlo z paskiem: zamiast trojkata (zaslania segment) OSD "нет звука" (D29)
+        if (code != App.Ok && e.Context is not null && !knob) Send("showAlert", new JsonObject { ["event"] = "showAlert", ["context"] = e.Context });
+        if (knob) strip!.Knob(command[1], Level(command[1]));
     }
 
     // Poziom do OSD; blad odczytu -> "нет звука" zamiast przerwania petli
