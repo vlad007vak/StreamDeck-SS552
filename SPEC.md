@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. **Część 6 (`feature/gesty`):** zwiad E6.0 ✅, UKLAD Główna 5–7 zmieniony, **SPEC części 6 przyjęty** (2026-12-05, „Ok, пиши тесты”).
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. **Część 6 (`feature/gesty`):** zwiad E6.0 ✅, UKLAD Główna 5–7 zmieniony, **SPEC części 6 przyjęty** (2026-12-05, „Ok, пиши тесты”); E6.1–E6.3 ✅ (580/580, testy bez zmian), E6.4 kod ✅ (`WindowsAudio.Watch` sprawdzony na PC) — czeka `deploy.ps1` i R6.x przy Wladzie.
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -573,10 +573,10 @@ Przyciski pokazują stan: mikrofon (włączony / wyciszony / brak), wyjście (s�
 
 ## 6.4 Zadania i kolejność
 - **E6.0** Zwiad (§6.0) ✅ 2026-12-05; UKLAD Główna 5–7 zmieniony ✅.
-- **E6.1** Ikony stanu: 7 wierszy w `tools/ikony/ikony.csv` (+ kolory stanów w `Rysuj-Ikony.ps1`), podgląd → wybór Wlada → 7 PNG w `assets/ikony/` (osadzane w Core jak reszta).
-- **E6.2** Szkielet (zaślepki): `IAudio.Watch`, odczyt stanu, gesty, ikony stanu w `PluginHost`, akcja `power`; testy K6.1–K6.10 (czerwone); zmiany starych testów wg §6.8 (K3.9, K4.1, K4.4 + `ProfileLayoutExpect`) — czerwone do E6.3; reszta starych zielona.
-- **E6.3** Kod Core → zielone (testów nie zmieniać).
-- **E6.4** Windows: `WindowsAudio.Watch` (callbacki COM, odnawianie rejestracji), `deploy.ps1` przy Wladzie (kopia `StreamDock`, nowy profil); R6.1–R6.6, R6.8.
+- **E6.1** ✅ Ikony stanu: 7 wierszy w `tools/ikony/ikony.csv` (+ kolory stanów w `Rysuj-Ikony.ps1`), podgląd → wybór Wlada → 7 PNG w `assets/ikony/` (osadzane w Core jak reszta).
+- **E6.2** ✅ (81 nowych testów, 69 czerwonych + 5 zmienionych starych) Szkielet (zaślepki): `IAudio.Watch`, odczyt stanu, gesty, ikony stanu w `PluginHost`, akcja `power`; testy K6.1–K6.10 (czerwone); zmiany starych testów wg §6.8 (K3.9, K4.1, K4.4 + `ProfileLayoutExpect`) — czerwone do E6.3; reszta starych zielona.
+- **E6.3** ✅ Kod Core → zielone (testów nie zmieniać) — 580/580, 5 przebiegów, `3d3d9cf`.
+- **E6.4** Windows: `WindowsAudio.Watch` (callbacki COM, odnawianie rejestracji) ✅ `1618f86` — na PC: 2× `mic` → 2 zdarzenia z wątków MTA, po `Dispose` 0; `deploy.ps1` przy Wladzie (kopia `StreamDock`, nowy profil); R6.1–R6.6, R6.8.
 - **E6.5** Pamięć (D46): pomiar przed / po flagach na wdrożonym pluginie; R6.7.
 - **E6.6** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, TODO, README; „ok” → fast-forward do `main`.
 
