@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 (`feature/pasek`, od 2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; SPEC części 5 przyjęty 2026-12-05 („Ок, превью и тесты”), wygląd — wariant 2 (E5.1).
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. Następna — część 6 (stany i gesty).
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -494,8 +494,9 @@ Pasek nad pokrętłami żyje: stale 4 segmenty informacji (zegar, pogoda w Kosza
 - **E5.3** Kod Core → zielone (testów nie zmieniać).
   - *✅ 2026-12-05:* `Strip.cs` (`Weather`, `StripSvg` — SVG Tiny, glify jako `<g transform>`, poświata = gradient; `Strip` — widoczne konteksty, OSD 3 s, 100 ms, odświeżanie, pogoda w tle), `AudioCommands.Level`, `App.Level` + pasek w trybie pluginu (gdy są czujniki), `PluginHost`: `willAppear`/`willDisappear` w kolejce, oczekiwanie do terminu paska, jedyny nadawca — wątek STA (D34, `shortcut:` z części 3 zamknięty); szablon konfigu z `weather`. **499/499** (367 + 132; teorie z `MemberData` na zaślepce liczyły się jako 1 test), 8/8 stabilnych przebiegów, testów nie zmieniano.
 - **E5.4** Windows: `ISensors` (`GetSystemTimes`, NVML, HTTP), przekazanie do pluginu; `deploy.ps1` przy Wladzie; R5.x.
-  - *2026-12-05:* `src/Ss552/WindowsSensors.cs` (`GetSystemTimes`, NVML `nvml.dll` z System32 — init ~66 ms raz, potem ~0 ms; `HttpClient` z limitem 10 s, tworzony leniwie), `Program` przekazuje czujniki. Próba na tym PC (skrypt w scratchpad): CPU 22 %, GPU 14 % / 53°, pogoda 3,6° kod 51; SVG z kodu wygląda jak wariant 2.
+  - *2026-12-05:* `src/Ss552/WindowsSensors.cs` (`GetSystemTimes`, NVML `nvml.dll` z System32 — init ~66 ms raz, potem ~0 ms; `HttpClient` z limitem 10 s, tworzony leniwie), `Program` przekazuje czujniki. Próba na tym PC (skrypt w scratchpad): CPU 22 %, GPU 14 % / 53°, pogoda 3,6° kod 51; SVG z kodu wygląda jak wariant 2. Wdrożenie przy Wladzie: `deploy.ps1` (kopia `kopie\StreamDock_2026-12-05_025149`), po uwadze z R5.2 (trójkąt `showAlert` na pasku) — D29 / K5.9 zmienione, test przepisany, 500/500, drugi `deploy.ps1` (kopia `StreamDock_2026-12-05_025840`).
 - **E5.5** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, TODO, README; „ok” → fast-forward do `main`.
+  - *✅ 2026-12-05:* K5.1–K5.10 ✅, R5.1–R5.5 ✅, R5.6 (opcjonalna) — nie robiona; „ok” Wlada → fast-forward `feature/pasek` do `main`.
 
 ## 5.5 Kryteria gotowości
 - **K5.1** Segment informacji: zegar dla zadanego czasu → `21:47` i `пт 05.12` (dni tygodnia po rosyjsku: пн…вс); pogoda → temperatura zaokrąglona z `°` (też ujemna), opis i glif wg kodu WMO i `is_day` (D36); CPU → `12%` + pasek proporcjonalny; GPU → `30%` i `54°`; brak danych → `—`.
@@ -516,6 +517,8 @@ Pasek nad pokrętłami żyje: stale 4 segmenty informacji (zegar, pogoda w Kosza
 - **R5.4** `foreground` w programie / grze: nazwa programu na segmencie.
 - **R5.5** Proces `ss552` w spoczynku: CPU ~0 % w Menedżerze zadań; restart Stream Station → pasek wraca.
 - **R5.6** (opcjonalnie, na baterii bez monitora) dyskretna karta usypia mimo odczytu NVML — jeśli nie, wracam z wariantami.
+
+**Wynik (2026-12-05, z Wladem):** R5.1 ✅ (zegar, pogoda ~4° морось, CPU, GPU czytelne); R5.2 ✅ — po pierwszym wdrożeniu uwaga: przy wyłączonym Discordzie obrót / naciśnięcie dawało trójkąt `showAlert` na cały segment → D29 zmienione (pokrętła bez `showAlert`, tylko OSD `нет звука`), po drugim wdrożeniu Wlad potwierdził `нет звука`; R5.3 ✅; R5.4 ✅; R5.5 ✅ (plugin w spoczynku ~0 % CPU przez 20 s, pamięć ~97 MB — do obejrzenia w części 6); R5.6 — nie robiona (opcjonalna). Pytanie Wlada przy R5: ikony przycisków nie pokazują stanu (np. mikrofon) — to część 6 (ikony stanu `mic`, `output`).
 
 ## 5.7 Ryzyka części 5
 - Qt5Svg nie zna filtrów i części CSS → podgląd E5.1 tylko z elementami SVG Tiny; coś nie wyświetli się na deku → uproszczenie SVG.
