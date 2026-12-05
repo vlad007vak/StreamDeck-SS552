@@ -544,6 +544,7 @@ Sonda `tools/zwiad/Sonda-Audio.cs` (`dotnet run`, tylko odczyt): `IMMNotificatio
 - **Z4** Arctis wyłączone i włączone: urządzenie dalej `ACTIVE` (dongiel), **żadnego zdarzenia** — wyłączenie słuchawek nie jest widoczne w Core Audio.
 - **Z5** Szum zdarzeń: przez ~1,5 min jedno `OnPropertyValueChanged` (GS3) — zdarzeń mało.
 - Pamięć pluginu (2026-12-05, proces z 02:59): zestaw roboczy 93 MB = **42 MB prywatne** + ~51 MB współdzielonych obrazów DLL (`nvml.dll` 23,5 MB, `System.Private.CoreLib` 15 MB, `shell32`, …); bajty prywatne 46,6 MB.
+- **Wynik E6.5 / R6.7 (2026-12-05, D46):** ten sam scenariusz 10 min (pasek 4 pokręteł + `mic` + `output` + obrót co 1,5 s, ~250 obrazów), 7 wariantów równolegle na kopiach (`SS552_DATA` osobno). Prywatny zestaw roboczy (średnia od 2. min): bez flag **42,5 MB**; `gcConcurrent=0` 42,7; `GCConserveMemory=7` 42,3; `InvariantGlobalization` 42,1; trzy flagi 42,0; ReadyToRun 42,7; ReadyToRun + trzy flagi **41,7 MB (−2 %)**. Start CLI (mediana z 15): 74 ms → 60–74 ms. Pamięć stała przez 10 min (bez wycieku). **Decyzja: flag nie przyjmujemy** (próg −20 % daleko); ~42 MB to podstawa środowiska .NET + COM; realnie mniej dałby dopiero NativeAOT (COM przez `ComImport` do przepisania na `ComWrappers`) — poza zakresem.
 
 ## 6.1 Cel
 Przyciski pokazują stan: mikrofon (włączony / wyciszony / brak), wyjście (słuchawki / głośniki / głośniki bez Arctis / inne) — od razu po zmianie, także zrobionej poza deckiem (Ustawienia, mikser). System 4: ×2 = sen, przytrzymanie 2 s = restart. Kod 2: krótko = status, przytrzymanie 2 s = pull. Przy okazji: nowa kolejność Główna 5–7, mniej pamięci (jeśli tanio), log bez powtórzeń.
@@ -577,7 +578,7 @@ Przyciski pokazują stan: mikrofon (włączony / wyciszony / brak), wyjście (s�
 - **E6.2** ✅ (81 nowych testów, 69 czerwonych + 5 zmienionych starych) Szkielet (zaślepki): `IAudio.Watch`, odczyt stanu, gesty, ikony stanu w `PluginHost`, akcja `power`; testy K6.1–K6.10 (czerwone); zmiany starych testów wg §6.8 (K3.9, K4.1, K4.4 + `ProfileLayoutExpect`) — czerwone do E6.3; reszta starych zielona.
 - **E6.3** ✅ Kod Core → zielone (testów nie zmieniać) — 580/580, 5 przebiegów, `3d3d9cf`.
 - **E6.4** Windows: `WindowsAudio.Watch` (callbacki COM, odnawianie rejestracji) ✅ `1618f86` — na PC: 2× `mic` → 2 zdarzenia z wątków MTA, po `Dispose` 0; `deploy.ps1` przy Wladzie (kopia `StreamDock`, nowy profil); R6.1–R6.6, R6.8.
-- **E6.5** Pamięć (D46): pomiar przed / po flagach na wdrożonym pluginie; R6.7.
+- **E6.5** ✅ Pamięć (D46): pomiar przed / po flagach (na kopiach opublikowanego exe z fałszywą Stream Station — bez restartów decka); R6.7 — wynik w §6.0, flag nie przyjęto.
 - **E6.6** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, TODO, README; „ok” → fast-forward do `main`.
 
 ## 6.5 Kryteria gotowości
