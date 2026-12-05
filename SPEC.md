@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. **Część 6 (`feature/gesty`):** zwiad E6.0 ✅, UKLAD Główna 5–7 zmieniony (2026-12-05); SPEC części 6 czeka na „ok”.
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. **Część 6 (`feature/gesty`):** zwiad E6.0 ✅, UKLAD Główna 5–7 zmieniony, **SPEC części 6 przyjęty** (2026-12-05, „Ok, пиши тесты”).
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.

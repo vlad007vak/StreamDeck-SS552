@@ -49,3 +49,10 @@ vscode;kod;fluent/code_block_24_filled;K;
 terminal;kod;fluent/window_console_20_filled;K;
 build-test;kod;fluent/wrench_screwdriver_24_filled;K;
 wstecz-kod;kod;fluent/arrow_undo_24_filled;K;
+mic-on;zielony;fluent/mic_24_filled;K;
+mic-off;czerwony;fluent/mic_24_filled;K;skos
+mic-brak;szary;fluent/mic_24_filled;K;
+output-sluchawki;glowna;fluent/headphones_24_filled;K;
+output-glosniki;glowna;fluent/speaker_2_24_filled;K;
+output-bez-arctis;glowna;fluent/speaker_2_24_filled;K;odznaka:fluent/headphones_24_filled
+output-inne;szary;fluent/speaker_2_24_filled;K;

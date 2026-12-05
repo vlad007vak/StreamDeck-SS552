@@ -91,6 +91,9 @@ internal sealed class AudioCommands(IPlatform platform, IAudio audio, AudioConfi
             : new KnobLevel(label, Percent(found.Max(s => s.Volume)), found.All(s => s.Muted));
     }
 
+    /// <summary>Stan ikony przycisku (D39): mic -> mic-on|mic-off|mic-brak, output -> output-sluchawki|-glosniki|-bez-arctis|-inne. Tylko odczyt.</summary>
+    public string State(string action) => throw new NotImplementedException("E6.3");
+
     private static int Percent(float level) => (int)Math.Round(level * 100);
 
     private static void CheckTarget(string target)

@@ -123,6 +123,8 @@ internal sealed class WindowsAudio : IAudio
 
     public void SetSessionMute(string key, bool mute) => Check(Session(key).SetMute(mute, 0));
 
+    public IDisposable Watch(Action changed) => throw new NotImplementedException("E6.4");
+
     private ISimpleAudioVolume Session(string key)
     {
         if (!sessionVolumes.ContainsKey(key)) GetSessions();

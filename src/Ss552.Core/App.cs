@@ -78,6 +78,9 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
     /// <summary>Poziom celu pokretla do OSD (D30); tylko odczyt.</summary>
     public KnobLevel Level(string target) => Audio(ConfigLoader.Load(paths.ConfigFile)).Level(target.ToLowerInvariant());
 
+    /// <summary>Stan ikony przycisku mic / output (D39, D40); tylko odczyt.</summary>
+    public string ButtonState(string action) => Audio(ConfigLoader.Load(paths.ConfigFile)).State(action.ToLowerInvariant());
+
     // Wspolrzedne pogody czytane przy kazdym zapytaniu (zmiana w config.json bez restartu, D15)
     private (double, double) Location()
     {

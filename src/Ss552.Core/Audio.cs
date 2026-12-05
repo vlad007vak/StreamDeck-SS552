@@ -25,6 +25,10 @@ public interface IAudio
     IReadOnlyList<AudioSession> GetSessions();
     void SetSessionVolume(string key, float level);
     void SetSessionMute(string key, bool mute);
+
+    /// <summary>Powiadomienia o zmianach (domyslne urzadzenie, lista / stan urzadzen, mute i glosnosc mikrofonow; D41).
+    /// changed wolane z dowolnego watku; Dispose konczy powiadomienia.</summary>
+    IDisposable Watch(Action changed);
 }
 
 public static class AudioDevices

@@ -1,9 +1,12 @@
 # Rysuje ikony SS-552 z glifów SVG przez Edge headless (SPEC D22).
 #   .\Rysuj-Ikony.ps1 -Podglad      -> tools\ikony\podglad.png (wybrane ikony, oba warianty)
 #   .\Rysuj-Ikony.ps1 -Wariant A    -> assets\ikony\<nazwa>.png (wszystkie z ikony.csv)
+#   -Nazwy a,b      -> tylko te ikony (reszta plikow nietknieta); z -Podglad: podglad tylko wariantu -Wariant do -PlikPodgladu
 param(
     [switch]$Podglad,
     [ValidateSet('A', 'B')][string]$Wariant = 'A',
+    [string[]]$Nazwy,
+    [string]$PlikPodgladu = 'podglad.png',
     [string]$Wyjscie = (Join-Path $PSScriptRoot '..\..\assets\ikony')
 )
 $ErrorActionPreference = 'Stop'
@@ -16,7 +19,8 @@ $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
         Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $edge) { throw 'Nie znaleziono msedge.exe' }
 
-$akcenty  = @{ glowna = '#8B5CF6'; gry = '#22C55E'; system = '#3B82F6'; nauka = '#F59E0B'; kod = '#06B6D4' }
+$akcenty  = @{ glowna = '#8B5CF6'; gry = '#22C55E'; system = '#3B82F6'; nauka = '#F59E0B'; kod = '#06B6D4'
+              zielony = '#22C55E'; czerwony = '#EF4444'; szary = '#6B7280' }   # stany (czesc 6, D39)
 $rozmiary = @{ K = @(126, 126); P = @(176, 112) }   # K = przycisk, P = pasek nad pokrętłem
 $opisy    = @{ A = 'A - grafit, glif w kolorze strony'; B = 'B - kafel w kolorze strony, bialy glif' }
 
@@ -49,8 +53,18 @@ function New-Kafel($ikona, [string]$war, [int]$x, [int]$y, [int]$nr) {
                    "<g mask=`"url(#m$nr)`">$sciezki</g>" +
                    "<line x1=`"3.5`" y1=`"3.5`" x2=`"20.5`" y2=`"20.5`" stroke=`"currentColor`" stroke-width=`"2`" stroke-linecap=`"round`"/>"
     }
+    $odznaka = ''
+    if ($ikona.dodatki -like 'odznaka:*') {
+        # maly przekreslony glif w rogu, czerwony (np. "brak sluchawek")
+        $o = Get-Glif ($ikona.dodatki -replace '^odznaka:', '')
+        $os = ($o.Paths | ForEach-Object { "<path d=`"$_`"/>" }) -join ''
+        $odznaka = "<div class=`"o`" style=`"--a:$($akcenty.czerwony)`"><svg width=`"30`" height=`"30`" viewBox=`"$($o.ViewBox)`" fill=`"currentColor`">" +
+                   "<mask id=`"o$nr`"><rect x=`"-4`" y=`"-4`" width=`"32`" height=`"32`" fill=`"#fff`"/>" +
+                   "<line x1=`"3`" y1=`"3`" x2=`"21`" y2=`"21`" stroke=`"#000`" stroke-width=`"5`" stroke-linecap=`"round`"/></mask>" +
+                   "<g mask=`"url(#o$nr)`">$os</g><line x1=`"3.5`" y1=`"3.5`" x2=`"20.5`" y2=`"20.5`" stroke=`"currentColor`" stroke-width=`"2`" stroke-linecap=`"round`"/></svg></div>"
+    }
     $html = "<div class=`"k $war`" style=`"left:${x}px;top:${y}px;width:${w}px;height:${h}px;--a:$($akcenty[$ikona.akcent])`">" +
-            "<svg width=`"$px`" height=`"$px`" viewBox=`"$($g.ViewBox)`" fill=`"currentColor`">$sciezki</svg></div>"
+            "<svg width=`"$px`" height=`"$px`" viewBox=`"$($g.ViewBox)`" fill=`"currentColor`">$sciezki</svg>$odznaka</div>"
     [pscustomobject]@{ Nazwa = $ikona.nazwa; X = $x; Y = $y; W = $w; H = $h; Html = $html }
 }
 
@@ -65,6 +79,7 @@ html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:#0b0b0d
 .B{background:linear-gradient(150deg,color-mix(in srgb,var(--a) 72%,#fff) 0%,var(--a) 48%,color-mix(in srgb,var(--a) 62%,#000) 100%);color:#fff}
 .B svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.38))}
 .t{position:absolute}
+.o{position:absolute;right:8px;bottom:8px;width:42px;height:42px;border-radius:50%;background:#15171b;display:flex;align-items:center;justify-content:center;color:var(--a)}
 </style></head><body>
 $(($kafle | ForEach-Object Html) -join "`n")
 $dodatkowe
@@ -87,9 +102,10 @@ $dodatkowe
 }
 
 if ($Podglad) {
-    $wybrane = 'mic', 'deafen', 'app-claude', 'folder-gry', 'app-steam', 'lock', 'folder-nauka', 'git-status', 'knob-spotify'
+    $wybrane = if ($Nazwy) { $Nazwy } else { 'mic', 'deafen', 'app-claude', 'folder-gry', 'app-steam', 'lock', 'folder-nauka', 'git-status', 'knob-spotify' }
+    $warianty = if ($Nazwy) { @($Wariant) } else { 'A', 'B' }
     $kafle = @(); $teksty = ''; $nr = 0; $y = 20
-    foreach ($war in 'A', 'B') {
+    foreach ($war in $warianty) {
         $teksty += "<div class=`"t`" style=`"left:24px;top:${y}px`">$($opisy[$war])</div>"
         $x = 24; $y += 30
         foreach ($n in $wybrane) {
@@ -100,13 +116,18 @@ if ($Podglad) {
         }
         $y += 126 + 26
     }
-    $png = Join-Path $tu 'podglad.png'
+    $png = Join-Path $tu $PlikPodgladu
     Invoke-Arkusz $kafle $teksty ($x + 8) $y $png
     Write-Output "Podglad: $png"
     return
 }
 
 # Pelny zestaw: arkusz w siatce, potem wycinanie kafli
+if ($Nazwy) {
+    $brak = $Nazwy | Where-Object { $_ -notin $ikony.nazwa }
+    if ($brak) { throw "Brak w ikony.csv: $($brak -join ', ')" }
+    $ikony = @($ikony | Where-Object { $_.nazwa -in $Nazwy })
+}
 $kol = 10; $kafle = @(); $i = 0
 foreach ($ik in $ikony) {
     $kafle += New-Kafel $ik $Wariant (($i % $kol) * 186) ([math]::Floor($i / $kol) * 136) $i

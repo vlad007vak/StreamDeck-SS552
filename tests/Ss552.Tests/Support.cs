@@ -137,6 +137,34 @@ internal sealed class FakeAudio : IAudio
         var i = Sessions.FindIndex(s => s.Key == key);
         Sessions[i] = Sessions[i] with { Muted = mute };
     }
+
+    // --- Watch (czesc 6, D41): licznik wywolan / zwolnien, powiadomienie recznie przez Notify ---
+    private int watchCalls, watchDisposals;
+    private volatile Action? watcher;
+
+    public int WatchCalls => Volatile.Read(ref watchCalls);
+    public int WatchDisposals => Volatile.Read(ref watchDisposals);
+    public Exception? WatchError { get; set; }
+
+    public IDisposable Watch(Action changed)
+    {
+        Interlocked.Increment(ref watchCalls);
+        if (WatchError is { } e) throw e;
+        watcher = changed;
+        return new Disposer(() =>
+        {
+            watcher = null;
+            Interlocked.Increment(ref watchDisposals);
+        });
+    }
+
+    /// <summary>Powiadomienie jak z Core Audio (z watku wywolujacego).</summary>
+    public void Notify() => watcher?.Invoke();
+
+    private sealed class Disposer(Action dispose) : IDisposable
+    {
+        public void Dispose() => dispose();
+    }
 }
 
 /// <summary>Katalog tymczasowy z config.json + falszywa platforma + App.</summary>

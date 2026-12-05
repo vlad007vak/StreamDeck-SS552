@@ -87,7 +87,11 @@ public static class PluginActions
 /// <summary>Tryb pluginu: WebSocket do Stream Station, komendy po kolei na jednym watku STA (D12, D15).</summary>
 /// <param name="strip">Pasek (czesc 5); null = bez obrazow (jak w czesci 3).</param>
 /// <param name="level">Poziom celu pokretla po komendzie (OSD).</param>
-public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? strip = null, Func<string, KnobLevel>? level = null)
+/// <param name="icons">Ikony stanu mic / output (czesc 6); null = bez.</param>
+/// <param name="watch">Powiadomienia Core Audio (IAudio.Watch, D41); null = bez.</param>
+/// <param name="time">Zegar czasow odbioru zdarzen (gesty, D43); null = systemowy.</param>
+public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? strip = null, Func<string, KnobLevel>? level = null,
+    StateIcons? icons = null, Func<Action, IDisposable>? watch = null, TimeProvider? time = null)
 {
     private readonly Queue<PluginEvent> queue = new();
     private bool closed;
