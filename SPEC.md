@@ -65,8 +65,8 @@ Każda część: szczegółowy SPEC (części 1–4 poniżej; 5–9 — zarys, s
 | System 1 — blokada | `lock` (LockWorkStation, bez emulacji Win+L) | 1 |
 | System 2 — Menedżer zadań | `app taskmgr` | 1 |
 | System 3 — pulpit | `desktop` (ToggleDesktop) | 1 |
-| System 4 — sen ×2 / restart przytrzymanie | `sleep`, `restart`; akcja `local.ss552.power` z gestami (D43) | 1; 6 |
-| System 5 — wyłącz ekrany | `screens-off` | 1 |
+| System 4 — hibernacja ×2 (`sleep` → S4, §6.0) / restart przytrzymanie | `sleep`, `restart`; akcja `local.ss552.power` z gestami (D43) | 1; 6 |
+| System 5 — sen (wyłączenie ekranów = Modern Standby, §6.0) | `screens-off` | 1 |
 | System 6, 7, 9 — Pobrane, mikser, Ustawienia | `open pobrane|mikser|ustawienia` | 1 |
 | System 8 — bateria Arctis | plugin + HeadsetControl | 8 |
 | Nauka 1–4 — semestr, poczta, USOS, Gmail | `open semestr|poczta|usos|gmail` | 1 |
@@ -95,7 +95,7 @@ Każda część: szczegółowy SPEC (części 1–4 poniżej; 5–9 — zarys, s
 11. W `main` nie pisać bezpośrednio; testów nie dopasowywać do kodu.
 
 ## 6. Ryzyka (cały projekt)
-- **Modern Standby (S0), brak S3** — „sen” może okazać się hibernacją albo nic nie zrobić; `SC_MONITORPOWER` może uśpić PC. → ręczne kontrole R1.5, R1.6; przy problemie — wrócić do Wlada z wariantami.
+- **Modern Standby (S0), brak S3** — „sen” może okazać się hibernacją albo nic nie zrobić; `SC_MONITORPOWER` może uśpić PC. → ręczne kontrole R1.5, R1.6; przy problemie — wrócić do Wlada z wariantami. *(Potwierdzone 2026-12-05, §6.0: `sleep` = hibernacja, `screens-off` = sen; decyzja Wlada — bez zmian kodu, zmieniony UKLAD.)*
 - **Wyciąganie okna na wierzch** z procesu w tle (Windows blokuje `SetForegroundWindow`) → standardowe obejścia (przywrócenie + `AttachThreadInput` / sztuczny Alt), R1.4.
 - **Przełączanie domyślnego urządzenia** wymaga nieudokumentowanego `IPolicyConfig` (publicznego API brak; tak robią wszystkie narzędzia). Może się zmienić w przyszłym Windows.
 - **Protokół Stream Station** bez czytelnej dokumentacji (wiki Mirabox renderuje się JS) → część 3 zaczyna się od sondy. *(Zrobione 2026-12-03 — wynik w §3.0.)*
@@ -183,8 +183,8 @@ Konfiguracja (szkic; dokładne klucze w E1.1):
 - **R1.2** Żadna komenda nie miga konsolą.
 - **R1.3** Telegram / Discord / Steam z zasobnika → okno na wierzchu.
 - **R1.4** Okno wychodzi na wierzch także wtedy, gdy aktywna jest inna aplikacja.
-- **R1.5** `sleep`: to sen (Modern Standby), nie hibernacja; wybudzenie działa.
-- **R1.6** `screens-off`: ekrany gasną, PC nie śpi, muzyka gra; mysz Razer nie budzi ekranów sama.
+- **R1.5** `sleep`: to sen (Modern Standby), nie hibernacja; wybudzenie działa. **❌ → przyjęte inaczej (2026-12-05, §6.0):** to hibernacja (S4); Wlad: tak zostaje (System 4 ×2 = hibernacja).
+- **R1.6** `screens-off`: ekrany gasną, PC nie śpi, muzyka gra; mysz Razer nie budzi ekranów sama. **Wynik 2026-12-05 (§6.0):** ekrany gasną i wracają po ruchu myszy ✅, ale PC od razu śpi (Modern Standby) — Wlad: System 5 = sen. Muzyka i Razer — nie sprawdzane.
 - **R1.7** `vs`: ChestTally się otwiera; drugie naciśnięcie → to samo okno.
 
 ## 1.7 Ryzyka części 1
@@ -544,6 +544,7 @@ Sonda `tools/zwiad/Sonda-Audio.cs` (`dotnet run`, tylko odczyt): `IMMNotificatio
 - **Z4** Arctis wyłączone i włączone: urządzenie dalej `ACTIVE` (dongiel), **żadnego zdarzenia** — wyłączenie słuchawek nie jest widoczne w Core Audio.
 - **Z5** Szum zdarzeń: przez ~1,5 min jedno `OnPropertyValueChanged` (GS3) — zdarzeń mało.
 - Pamięć pluginu (2026-12-05, proces z 02:59): zestaw roboczy 93 MB = **42 MB prywatne** + ~51 MB współdzielonych obrazów DLL (`nvml.dll` 23,5 MB, `System.Private.CoreLib` 15 MB, `shell32`, …); bajty prywatne 46,6 MB.
+- **Wynik R6.4 / R1.5 / R1.6 (2026-12-05, przy Wladzie, dziennik System Windows):** laptop ma tylko „S0 low power idle” (Modern Standby) i hibernację, S1–S3 brak (`powercfg /a`). (1) System 4 pojedyncze → brak wywołania ✅. (2) System 4 ×2 → Kernel-Power 187 (wywołujący `…\local.ss552.sdPlugin\ss552.exe`, `SystemAction=2`, `LightestSystemState=2`), potem 42 z `TargetState=5` (**S4 — hibernacja**), przy wybudzeniu Kernel-Boot 27 `boot type 0x2` + metryki firmware, zegar przesunięty o 65 s. Windows bez S1–S3 zamienia `SetSuspendState(false)` na hibernację; oficjalnego API „wejdź w Modern Standby” brak. (3) System 5 (`screens-off`, `SC_MONITORPOWER = 2`) → 566 `MonitorReason=3` (ScMonitorpower), 506 „entering Modern Standby”, po 0,5 s `SleepEntered=true`; wyjście 507 `Reason=32` (mysz), ekran po 0,4 s. Na zasilaczu, z monitorem zewnętrznym — i tak sen. **Decyzja Wlada:** System 5 = sen, System 4 ×2 = hibernacja; kod bez zmian (`sleep` dalej `SetSuspendState(false)`, §5.5), zmieniony UKLAD i opisy w §4 / R1.5 / R1.6 / R6.4. Nazwa akcji w manifeście („×2 sen”) zostaje — tylko etykieta na liście akcji Stream Station.
 - **Wynik E6.5 / R6.7 (2026-12-05, D46):** ten sam scenariusz 10 min (pasek 4 pokręteł + `mic` + `output` + obrót co 1,5 s, ~250 obrazów), 7 wariantów równolegle na kopiach (`SS552_DATA` osobno). Prywatny zestaw roboczy (średnia od 2. min): bez flag **42,5 MB**; `gcConcurrent=0` 42,7; `GCConserveMemory=7` 42,3; `InvariantGlobalization` 42,1; trzy flagi 42,0; ReadyToRun 42,7; ReadyToRun + trzy flagi **41,7 MB (−2 %)**. Start CLI (mediana z 15): 74 ms → 60–74 ms. Pamięć stała przez 10 min (bez wycieku). **Decyzja: flag nie przyjmujemy** (próg −20 % daleko); ~42 MB to podstawa środowiska .NET + COM; realnie mniej dałby dopiero NativeAOT (COM przez `ComImport` do przepisania na `ComWrappers`) — poza zakresem.
 
 ## 6.1 Cel
@@ -597,7 +598,7 @@ Przyciski pokazują stan: mikrofon (włączony / wyciszony / brak), wyjście (s�
 - **R6.1** `mic`: przycisk → ikona zielona / czerwona w ≤ ~1 s; wyciszenie w Ustawieniach Windows → ikona też się zmienia; przycisk na AM8 → ikona bez zmian (D37).
 - **R6.2** `output`: przycisk → słuchawki / głośniki; zmiana domyślnego wyjścia w Windows → ikona; Discord dalej na Arctis.
 - **R6.3** (opcjonalnie) wyjęty dongiel Arctis → `output-bez-arctis`; po włożeniu → wraca.
-- **R6.4** System 4: pojedyncze → nic; ×2 → sen (S0, nie hibernacja; R1.5); przytrzymanie 2 s → restart (**przed testem Wlad zapisuje pracę**; po restarcie Stream Station i plugin wracają).
+- **R6.4** System 4: pojedyncze → nic ✅; ×2 → sen (S0, nie hibernacja; R1.5) — **gest ✅, skutek = hibernacja (§6.0), przyjęte przez Wlada**; przytrzymanie 2 s → restart (**przed testem Wlad zapisuje pracę**; po restarcie Stream Station i plugin wracają).
 - **R6.5** Kod 2: krótko → terminal z `git fetch` + `git status`; przytrzymanie 2 s → terminal z `git pull --ff-only`.
 - **R6.6** Główna 5–7 = Telegram, play/pause, następny; folder → powrót → ikony stanu od razu aktualne.
 - **R6.7** Pamięć: prywatny zestaw roboczy przed / po flagach (D46) w tym samym scenariuszu; decyzja zapisana w §6.0.
