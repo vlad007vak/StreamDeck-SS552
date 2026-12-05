@@ -93,6 +93,12 @@ public static class ConfigLoader
             "stepPercent": 2,
             "spotify": "Spotify",
             "discord": "Discord"
+          },
+
+          // Pasek nad pokretlami (czesc 5): pogoda z Open-Meteo dla tych wspolrzednych (Koszalin)
+          "weather": {
+            "latitude": 54.19,
+            "longitude": 16.17
           }
         }
         """;
@@ -164,6 +170,7 @@ public static class ConfigLoader
             l => l.Value.Contains("://", StringComparison.Ordinal) ? l.Value : Expand(l.Value), // URI z %3A zostaje
             StringComparer.OrdinalIgnoreCase);
         cfg.Audio ??= new AudioConfig();
+        cfg.Weather ??= new WeatherConfig();
         return cfg;
     }
 

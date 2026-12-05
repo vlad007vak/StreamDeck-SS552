@@ -71,6 +71,28 @@ internal sealed class AudioCommands(IPlatform platform, IAudio audio, AudioConfi
         foreach (var s in sessions) audio.SetSessionMute(s.Key, mute);
     }
 
+    /// <summary>Poziom celu do OSD (D30): te same sesje co volume, tylko odczyt.</summary>
+    public KnobLevel Level(string target)
+    {
+        CheckTarget(target);
+        if (target == "master")
+        {
+            var id = audio.GetDefaultId(Flow.Render, Role.Console);
+            return id is null
+                ? new KnobLevel(StripSvg.Label(target), null, false)
+                : new KnobLevel(StripSvg.Label(target), Percent(audio.GetVolume(id)), audio.GetMute(id));
+        }
+        var (found, fg) = Find(target);
+        var label = target != "foreground" ? StripSvg.Label(target)
+            : fg is { Name.Length: > 0 } ? char.ToUpperInvariant(fg.Name[0]) + fg.Name[1..]
+            : StripSvg.Label(target);
+        return found.Count == 0
+            ? new KnobLevel(label, null, false)
+            : new KnobLevel(label, Percent(found.Max(s => s.Volume)), found.All(s => s.Muted));
+    }
+
+    private static int Percent(float level) => (int)Math.Round(level * 100);
+
     private static void CheckTarget(string target)
     {
         if (target is not ("master" or "spotify" or "discord" or "foreground"))
@@ -85,15 +107,28 @@ internal sealed class AudioCommands(IPlatform platform, IAudio audio, AudioConfi
 
     private List<AudioSession> Sessions(string target)
     {
+        var (found, fg) = Find(target);
+        if (found.Count > 0) return found;
+        var label = target switch
+        {
+            "spotify" => cfg.Spotify,
+            "discord" => cfg.Discord,
+            _ => fg is null ? "brak okna na wierzchu" : $"{fg.Name} (pid {fg.Id})",
+        };
+        throw new InvalidOperationException("brak dzwieku: " + label);
+    }
+
+    // Sesje celu + proces z przodu (tylko dla foreground)
+    private (List<AudioSession> Found, ProcInfo? Foreground) Find(string target)
+    {
         var all = audio.GetSessions();
         var procs = platform.GetProcesses();
-        var (found, label) = target switch
+        return target switch
         {
-            "spotify" => (ByName(all, procs, cfg.Spotify), cfg.Spotify),
-            "discord" => (ByName(all, procs, cfg.Discord), cfg.Discord),
+            "spotify" => (ByName(all, procs, cfg.Spotify), null),
+            "discord" => (ByName(all, procs, cfg.Discord), null),
             _ => Foreground(all, procs),
         };
-        return found.Count > 0 ? found : throw new InvalidOperationException("brak dzwieku: " + label);
     }
 
     private static List<AudioSession> Of(IReadOnlyList<AudioSession> all, IEnumerable<int> pids)
@@ -106,23 +141,22 @@ internal sealed class AudioCommands(IPlatform platform, IAudio audio, AudioConfi
         Of(all, procs.Where(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)).Select(p => p.Id));
 
     // K2.4: wlasne sesje -> potomkowie -> przodkowie (bez explorera) -> ta sama nazwa exe
-    private (List<AudioSession>, string) Foreground(IReadOnlyList<AudioSession> all, IReadOnlyList<ProcInfo> procs)
+    private (List<AudioSession>, ProcInfo?) Foreground(IReadOnlyList<AudioSession> all, IReadOnlyList<ProcInfo> procs)
     {
         var fg = platform.GetForegroundProcessId();
         var byId = procs.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
-        if (!byId.TryGetValue(fg, out var me) || fg <= 4) return ([], "brak okna na wierzchu");
+        if (!byId.TryGetValue(fg, out var me) || fg <= 4) return ([], null);
 
-        var label = $"{me.Name} (pid {fg})";
         var own = Of(all, [fg]);
-        if (own.Count > 0 || IsExplorer(me)) return (own, label); // pulpit: nie ruszac potomkow explorera
+        if (own.Count > 0 || IsExplorer(me)) return (own, me); // pulpit: nie ruszac potomkow explorera
 
         // shortcut: PID moze byc uzyty ponownie (dziecko martwego rodzica o tym samym PID); bez czasow startu, rzadkie
         foreach (var pids in new[] { Descendants(fg, procs), Ancestors(fg, byId) })
         {
             var hit = Of(all, pids);
-            if (hit.Count > 0) return (hit, label);
+            if (hit.Count > 0) return (hit, me);
         }
-        return (ByName(all, procs, me.Name), label);
+        return (ByName(all, procs, me.Name), me);
     }
 
     private static bool IsExplorer(ProcInfo p) => string.Equals(p.Name, "explorer", StringComparison.OrdinalIgnoreCase);

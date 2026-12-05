@@ -149,7 +149,8 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
             var e = PluginEvent.Parse(text);
             if (e is null)
                 log.Warn("plugin: zly komunikat: " + (text.Length > 200 ? text[..200] : text));
-            else if (e.Event is "keyDown" or "dialRotate" or "dialDown")
+            else if (e.Event is "keyDown" or "dialRotate" or "dialDown"
+                     || (strip is not null && e.Event is "willAppear" or "willDisappear"))
                 lock (queue)
                 {
                     queue.Enqueue(e);
@@ -158,52 +159,110 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
         }
     }
 
-    // Watek STA: komendy po kolei; obroty tego samego pokretla czekajace w kolejce -> jedna suma (D14)
+    // Watek STA: komendy po kolei; obroty tego samego pokretla czekajace w kolejce -> jedna suma (D14).
+    // Z paskiem czeka najwyzej do nastepnego terminu paska i jest jedynym nadawca (D34).
     private void Worker()
     {
         while (true)
         {
-            PluginEvent e;
+            PluginEvent? e = null;
             lock (queue)
             {
-                while (queue.Count == 0 && !closed) Monitor.Wait(queue);
-                if (closed) return;
-                e = queue.Dequeue();
-                if (e.Event == "dialRotate")
+                while (queue.Count == 0 && !closed)
                 {
-                    var ticks = e.Ticks;
-                    while (queue.TryPeek(out var next) && next.Event == "dialRotate"
-                        && next.Context == e.Context && next.Action == e.Action)
-                        ticks += queue.Dequeue().Ticks;
-                    e = e with { Ticks = ticks };
+                    if (strip is null) Monitor.Wait(queue);
+                    else if (!Monitor.Wait(queue, Clamp(strip.Wait()))) break;
                 }
+                if (closed) return;
+                if (queue.Count > 0) e = Next();
             }
-
-            var command = PluginActions.Command(e);
-            if (command is null)
-            {
-                if (e.Event != "dialRotate" || e.Ticks != 0) log.Warn($"plugin: nieznana akcja {e.Event}: {e.Action}");
-                continue;
-            }
-
-            int code;
-            try { code = run(command); }
-            catch (Exception ex)
-            {
-                log.Error($"plugin: {string.Join(' ', command)}: {ex.GetType().Name}: {ex.Message}");
-                code = App.Error;
-            }
-            if (code != App.Ok && e.Context is not null) Alert(e.Context);
+            if (e is not null) Handle(e);
+            if (strip is not null) SendImages(strip);
         }
     }
 
-    private void Alert(string context)
+    private static TimeSpan Clamp(TimeSpan t) =>
+        t < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : t > TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : t;
+
+    // pod blokada kolejki
+    private PluginEvent Next()
     {
-        try { SendAsync(new JsonObject { ["event"] = "showAlert", ["context"] = context }).GetAwaiter().GetResult(); }
-        catch (Exception ex) { log.Warn("plugin: showAlert: " + ex.Message); }
+        var e = queue.Dequeue();
+        if (e.Event == "dialRotate")
+        {
+            var ticks = e.Ticks;
+            while (queue.TryPeek(out var next) && next.Event == "dialRotate"
+                && next.Context == e.Context && next.Action == e.Action)
+                ticks += queue.Dequeue().Ticks;
+            e = e with { Ticks = ticks };
+        }
+        return e;
     }
 
-    // shortcut: jedyny nadawca po rejestracji to watek STA; przy kolejnych nadawcach (czesc 5-6) dodac blokade
+    private void Handle(PluginEvent e)
+    {
+        if (e.Event == "willAppear")
+        {
+            strip!.Appear(e.Action ?? "", e.Context ?? "");
+            return;
+        }
+        if (e.Event == "willDisappear")
+        {
+            strip!.Disappear(e.Context ?? "");
+            return;
+        }
+
+        var command = PluginActions.Command(e);
+        if (command is null)
+        {
+            if (e.Event != "dialRotate" || e.Ticks != 0) log.Warn($"plugin: nieznana akcja {e.Event}: {e.Action}");
+            return;
+        }
+
+        int code;
+        try { code = run(command); }
+        catch (Exception ex)
+        {
+            log.Error($"plugin: {string.Join(' ', command)}: {ex.GetType().Name}: {ex.Message}");
+            code = App.Error;
+        }
+        if (code != App.Ok && e.Context is not null) Send("showAlert", new JsonObject { ["event"] = "showAlert", ["context"] = e.Context });
+        if (strip is not null && e.Event is "dialRotate" or "dialDown") strip.Knob(command[1], Level(command[1]));
+    }
+
+    // Poziom do OSD; blad odczytu -> "нет звука" zamiast przerwania petli
+    private KnobLevel Level(string target)
+    {
+        try { if (level is not null) return level(target); }
+        catch (Exception ex) { log.Warn($"pasek: poziom {target}: {ex.Message}"); }
+        return new KnobLevel(StripSvg.Label(target), null, false);
+    }
+
+    private void SendImages(Strip s)
+    {
+        IReadOnlyList<StripImage> images;
+        try { images = s.Tick(); }
+        catch (Exception ex)
+        {
+            log.Error($"pasek: {ex.GetType().Name}: {ex.Message}");
+            return;
+        }
+        foreach (var i in images)
+            Send("setImage", new JsonObject
+            {
+                ["event"] = "setImage",
+                ["context"] = i.Context,
+                ["payload"] = new JsonObject { ["image"] = i.Image, ["target"] = 0 },
+            });
+    }
+
+    private void Send(string what, JsonObject message)
+    {
+        try { SendAsync(message).GetAwaiter().GetResult(); }
+        catch (Exception ex) { log.Warn($"plugin: {what}: {ex.Message}"); }
+    }
+
+    // Jedyny nadawca po rejestracji: watek STA (D34) - blokada niepotrzebna
     private Task SendAsync(JsonObject message) =>
         ws!.SendAsync(Encoding.UTF8.GetBytes(message.ToJsonString()), WebSocketMessageType.Text, true, CancellationToken.None);
 }

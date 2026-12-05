@@ -492,7 +492,9 @@ Pasek nad pokrętłami żyje: stale 4 segmenty informacji (zegar, pogoda w Kosza
 - **E5.2** Szkielet (zaślepki): `ISensors`, rysowanie segmentów, stan paska, pogoda, odczyt poziomu; testy K5.1–K5.10 (czerwone); stare 367 zielone.
   - *✅ 2026-12-05:* `src/Ss552.Core/Strip.cs` (zaślepki: `ISensors`, `Weather`, `StripSvg`, `Strip`), `App.Level`, `WeatherConfig`, `PluginHost(…, strip, level)`, glify osadzone w Core (`Ss552.Core.glify.*`); 122 testy `K5_01…K5_10` + obsługa `K5_00_Pasek.cs` (`FakeTime`, `FakeSensors`, prawdziwa próbka Open-Meteo, `PasekRun`): 120 czerwonych, 2 zielone na zaślepce (strażnicy: przycisk bez `setImage`, zły typ w konfigu); stare 367 zielone.
 - **E5.3** Kod Core → zielone (testów nie zmieniać).
+  - *✅ 2026-12-05:* `Strip.cs` (`Weather`, `StripSvg` — SVG Tiny, glify jako `<g transform>`, poświata = gradient; `Strip` — widoczne konteksty, OSD 3 s, 100 ms, odświeżanie, pogoda w tle), `AudioCommands.Level`, `App.Level` + pasek w trybie pluginu (gdy są czujniki), `PluginHost`: `willAppear`/`willDisappear` w kolejce, oczekiwanie do terminu paska, jedyny nadawca — wątek STA (D34, `shortcut:` z części 3 zamknięty); szablon konfigu z `weather`. **499/499** (367 + 132; teorie z `MemberData` na zaślepce liczyły się jako 1 test), 8/8 stabilnych przebiegów, testów nie zmieniano.
 - **E5.4** Windows: `ISensors` (`GetSystemTimes`, NVML, HTTP), przekazanie do pluginu; `deploy.ps1` przy Wladzie; R5.x.
+  - *2026-12-05:* `src/Ss552/WindowsSensors.cs` (`GetSystemTimes`, NVML `nvml.dll` z System32 — init ~66 ms raz, potem ~0 ms; `HttpClient` z limitem 10 s, tworzony leniwie), `Program` przekazuje czujniki. Próba na tym PC (skrypt w scratchpad): CPU 22 %, GPU 14 % / 53°, pogoda 3,6° kod 51; SVG z kodu wygląda jak wariant 2.
 - **E5.5** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, TODO, README; „ok” → fast-forward do `main`.
 
 ## 5.5 Kryteria gotowości

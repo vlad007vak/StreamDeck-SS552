@@ -20,7 +20,11 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
         {
             if (args.Length == 0) throw new UsageException("brak komendy; uzycie: ss552.exe <komenda> [argumenty]");
             // tryb pluginu: kazde zdarzenie -> Run(komenda) w tym samym procesie (D12)
-            if (PluginArgs.IsPluginMode(args)) return new PluginHost(Run, log).RunAsync(PluginArgs.Parse(args)).GetAwaiter().GetResult();
+            if (PluginArgs.IsPluginMode(args))
+            {
+                var strip = sensors is null ? null : new Strip(sensors, TimeProvider.System, Location, log);
+                return new PluginHost(Run, log, strip, Level).RunAsync(PluginArgs.Parse(args)).GetAwaiter().GetResult();
+            }
             var config = ConfigLoader.Load(paths.ConfigFile);
             Execute(args[0].ToLowerInvariant(), args[1..], config);
             return Ok;
@@ -72,7 +76,14 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
     }
 
     /// <summary>Poziom celu pokretla do OSD (D30); tylko odczyt.</summary>
-    public KnobLevel Level(string target) => throw new NotImplementedException();
+    public KnobLevel Level(string target) => Audio(ConfigLoader.Load(paths.ConfigFile)).Level(target.ToLowerInvariant());
+
+    // Wspolrzedne pogody czytane przy kazdym zapytaniu (zmiana w config.json bez restartu, D15)
+    private (double, double) Location()
+    {
+        var w = ConfigLoader.Load(paths.ConfigFile).Weather;
+        return (w.Latitude, w.Longitude);
+    }
 
     private AudioCommands Audio(Ss552Config c) =>
         new(platform, audio ?? throw new InvalidOperationException("audio niedostepne"), c.Audio, log);
