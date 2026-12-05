@@ -32,7 +32,7 @@
 - Проверено Claude на ПК (обратимо, туда-обратно, итог = исходное): `deploy`, `shortcuts`, `diag`, коды ошибок, `mic`, `output` (роль Communications не менялась), `mute discord`, `volume spotify/master`. Запуск ~110 мс.
 - Реальные устройства: выход Console/Multimedia = «Speakers (Sound Blaster GS3)», Communications = «Headphones (Arctis Nova 7 Gen 2)», микрофон по умолчанию = Fifine.
 - **Не проверено руками (жду меня):** R1.1–R1.7 (каждая команда; нет мигания консоли; окна из трея; вывод окна поверх другой программы; `sleep` = сон, не гибернация; `screens-off`; `vs` дважды), R2.1–R2.3 (звук реально переключается и Discord остаётся на Arctis; диод AM8 на `mic`; `foreground` в играх). Опасные команды (lock/sleep/restart/screens-off/desktop) Claude сам не запускал.
-- **SS-552 подключён, Stream Station 3.10 запущена** (`C:\Program Files (x86)\Redragon Stream Station\Redragon Stream Station.exe`). Для хоста дека = Mirabox **N4** (`N4V25`), активный профиль — «Пользовательские сайты» (`profiles\U4DQQ02X-….sdProfile`, задаётся в `config\StreamDockConfig.ini`).
+- **SS-552 подключён, стоит Stream Station 3.10** (`C:\Program Files (x86)\Redragon Stream Station\Redragon Stream Station.exe`; на конец чата 2026-12-05 закрыта). Для хоста дека = Mirabox **N4** (`N4V25`), активный профиль — «Пользовательские сайты» (`profiles\U4DQQ02X-….sdProfile`, задаётся в `config\StreamDockConfig.ini`).
 - Чужие плагины в `%APPDATA%\HotSpot\StreamDock\plugins\` (`com.hotspot.streamdock.discord`, `…memo`, `com.mirabox.streamdock.{calendar,switchAudio,time,weather}`) — **не трогать** (SPEC §5). Плагин Discord от Mirabox без авторизации не работает (`Not authenticated`) — deafen остаётся на горячей клавише.
 
 ## Часть 3 — что сделано (2026-12-03…04, слита в `main`)
