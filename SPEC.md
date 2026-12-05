@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. Następna — część 6 (stany i gesty).
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. **Część 6 (`feature/gesty`):** zwiad E6.0 ✅, UKLAD Główna 5–7 zmieniony (2026-12-05); SPEC części 6 czeka na „ok”.
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -52,8 +52,8 @@ Każda część: szczegółowy SPEC (części 1–4 poniżej; 5–9 — zarys, s
 | Główna 1 — mute Fifine | `mic`; ikona czerwona/zielona | 2; 6 |
 | Główna 2 — Discord deafen | wbudowany Hotkey **Ctrl+Alt+Shift+F8** (Wlad ustawia w Discordzie) | 4 |
 | Główna 3 — Arctis ↔ GS3 | `output`; ikona urządzenia / „brak Arctis” | 2; 6 |
-| Główna 4, 7 — Claude, Telegram | `app claude`, `app telegram` | 1 |
-| Główna 5, 6 — Spotify play/next | wbudowane Multimedia | 4 |
+| Główna 4, 5 — Claude, Telegram | `app claude`, `app telegram` (Telegram na 5 od 2026-12-05) | 1; 6 |
+| Główna 6, 7 — Spotify play/next | wbudowane Multimedia (na 6, 7 od 2026-12-05) | 4; 6 |
 | Główna 8–10 — strony | wbudowany Folder | 4 |
 | Pokrętła 1–4 | `volume <cel> ±n`, `mute <cel>`; w pluginie obrót/naciśnięcie | 2; 5 |
 | Pasek (stale informacje + % po obrocie / naciśnięciu; tapy i swipe usunięte z UKLAD 2026-12-05) | plugin | 5 |
@@ -65,7 +65,7 @@ Każda część: szczegółowy SPEC (części 1–4 poniżej; 5–9 — zarys, s
 | System 1 — blokada | `lock` (LockWorkStation, bez emulacji Win+L) | 1 |
 | System 2 — Menedżer zadań | `app taskmgr` | 1 |
 | System 3 — pulpit | `desktop` (ToggleDesktop) | 1 |
-| System 4 — sen ×2 / restart przytrzymanie | `sleep`, `restart`; gesty w pluginie; zapas: strona „Питание” | 1; 6 |
+| System 4 — sen ×2 / restart przytrzymanie | `sleep`, `restart`; akcja `local.ss552.power` z gestami (D43) | 1; 6 |
 | System 5 — wyłącz ekrany | `screens-off` | 1 |
 | System 6, 7, 9 — Pobrane, mikser, Ustawienia | `open pobrane|mikser|ustawienia` | 1 |
 | System 8 — bateria Arctis | plugin + HeadsetControl | 8 |
@@ -103,7 +103,7 @@ Każda część: szczegółowy SPEC (części 1–4 poniżej; 5–9 — zarys, s
 - **Discord UIA** kruche (aktualizacje, język) i drzewo „rozgrzewa się” kilka sekund → nazwy elementów w konfigu, zapas (b).
 - **Kolejność ekranów**: Windows wymienia najpierw ekran laptopa (`DISPLAY1`), XV272U jest główny (`DISPLAY5`) → „Экран 1” w Discordzie może być laptopem; kalibracja w części 9.
 - **Temperatura CPU** bez admina i bez WinRing0 zwykle niedostępna → decyzja (część 5, Wlad 2026-12-05): na pasku obciążenie CPU, GPU % i temperatura z NVML; temperatura CPU — część 7 (EC przez pomocnika), jeśli EC ją podaje.
-- **Klawisze multimedialne** trafiają do ostatniego aktywnego odtwarzacza (UKLAD, Główna 5).
+- **Klawisze multimedialne** trafiają do ostatniego aktywnego odtwarzacza (UKLAD, Główna 6; do 2026-12-05 — Główna 5).
 - **Start .NET** ~0,1–0,2 s na komendę CLI (do czasu pluginu).
 
 ## 7. Zwiad — uzupełnienie 2026-12-02 (po decyzjach 1A–5A)
@@ -336,23 +336,23 @@ Aktywny profil SS-552 zgodny z `UKLAD.md`: strona główna, foldery Gry / System
 - **D22** Ikony — jeden styl: kwadrat 126×126, ciemne tło, jeden glif pośrodku, bez napisów, statyczne PNG. Źródła glifów: **Fluent UI System Icons** (Microsoft, MIT, wariant Filled) — akcje ogólne; **Simple Icons** (CC0) — marki (Steam, Discord, Telegram, Spotify, Epic, Claude, GitHub, Gmail, Counter-Strike…) jako jednokolorowe sylwetki; marki, których tam nie ma (VS, VS Code, SSMS), zastępuje glif ogólny. Paczki pobierane jednorazowo (jsDelivr / npm) **po „да” Wlada**; do repo trafiają tylko użyte ścieżki SVG + pliki licencji. Rysowanie: `tools/ikony/Rysuj-Ikony.ps1` + `tools/ikony/ikony.csv` (nazwa, akcent strony, glif, format, dodatki) — HTML z wbudowanym SVG renderuje **Edge headless** (zrzut 1:1), kafle wycina System.Drawing → `assets/ikony/*.png` w repo; Core osadza je jako zasoby (jak `plugin-icon.png`). Bez NuGet (D10). Zmiana względem szkicu: WPF odpadł, bo jego parser ścieżek nie czyta zwartych flag łuków z Simple Icons. **Pobrane 2026-12-05:** `@fluentui/svg-icons` 1.1.347 (MIT), `simple-icons` 16.39.0 (CC0) — `tools/ikony/glify/` (`ZRODLA.md`, licencje). Akcenty stron: Główna #8B5CF6, Gry #22C55E, System #3B82F6, Nauka #F59E0B, Kod #06B6D4; ikona folderu w akcencie strony docelowej; Wstecz w akcencie swojej strony; marki — sylwetka w kolorze strony, nie w barwach marki. **Wybrany wariant A (Wlad, 2026-12-05):** grafitowe tło (gradient radialny z lekkim odcieniem akcentu) + glif w akcencie strony z poświatą; zestaw 50 PNG (`Rysuj-Ikony.ps1 -Wariant A`, 46 × 126×126 + 4 × 176×112).
 - **D23** Akcje pluginu biorą ikonę tak samo jak wbudowane — z `Images\` strony (D21); manifest pluginu bez zmian (wspólna `icon.png`, K3.9 bez zmian). *(Zmiana po E4.0: jeden sposób dla wszystkich ikon zamiast osobnych ikon w manifeście pluginu; lista akcji w Stream Station dalej pokazuje wspólną ikonę.)*
 - **D24** Pokrętła 1–4 = `knob-master`, `knob-spotify`, `knob-discord`, `knob-foreground` na **każdej** stronie — główna i 4 foldery (Z1: folder ma własne sloty pokręteł, pusty slot nic nie robi). Obraz pokrętła na pasku — statyczny glif 176×112 w tym samym stylu (część 5 zastąpi go dynamicznym).
-- **D25** Miejsca części 6–9 (System 4, Gry 4, Gry 5, System 8) — puste do swojej części; ich ikony rysowane już teraz (cały zestaw w jednym stylu). Kod 2 = `git-status` (przytrzymanie → pull w części 6). `sleep`, `restart`, `git-pull` nie trafiają na pojedyncze naciśnięcie.
+- **D25** Miejsca części 6–9 (System 4, Gry 4, Gry 5, System 8) — puste do swojej części (System 4 zajęte w części 6, D45); ich ikony rysowane już teraz (cały zestaw w jednym stylu). Kod 2 = `git-status` (przytrzymanie → pull w części 6). `sleep`, `restart`, `git-pull` nie trafiają na pojedyncze naciśnięcie.
 - **D26** `ss552 profile` odmawia (kod ≠ 0, nic nie zapisane), gdy działa Stream Station (zapisuje profil na bieżąco i nadpisałby pliki) albo profil docelowy nie należy do urządzenia N4V25. `deploy.ps1`: po instalacji pluginu (Stream Station już zamknięty, kopia zrobiona) → `ss552 profile` → start Stream Station. Kopii `.A.bak` / `.B.bak` generator nie rusza (Z5: program ich nie przywraca). Format zapisu: zwykły JSON UTF-8 z wcięciem 4 spacji (program czyta go bez problemu, sam formatuje po swojemu).
 - Swipe: strona 2 znika razem z resztą spoza UKLAD (D19), więc każdy poziom ma jedną stronę; zachowanie swipe (`SlideSwitchMode`) — decyzja w części 5.
 
 ## 4.4 Mapa przycisków
 Klucze: przycisk 1–5 → `0,2`…`4,2`; 6–10 → `0,1`…`4,1`; pokrętło 1–4 → `0,0`…`3,0`. Kolumna „Ikona” — opis słowny; ostateczne glify i nazwy plików — `tools/ikony/ikony.csv` (plik = `assets/ikony/<nazwa>.png`, nazwa = akcja / cel folderu / `wstecz-<strona>`).
 
-**Główna** (pokrętła — D24)
+**Główna** (pokrętła — D24) — *Główna 5–7 i System 4 zmienione w części 6 (D45, 2026-12-05).*
 | # | Akcja | Ikona |
 |---|---|---|
 | 1 | `mic` | mikrofon |
 | 2 | Hotkey Ctrl+Alt+Shift+F8 (Discord deafen) | słuchawki przekreślone |
 | 3 | `output` | głośnik / słuchawki |
 | 4 | `app claude` | Claude |
-| 5 | Multimedia play/pause | play/pause |
-| 6 | Multimedia następny utwór | następny |
-| 7 | `app telegram` | Telegram |
+| 5 | `app telegram` | Telegram |
+| 6 | Multimedia play/pause | play/pause |
+| 7 | Multimedia następny utwór | następny |
 | 8 | Folder → Gry | pad |
 | 9 | Folder → System | komputer / koło zębate |
 | 10 | Folder → Nauka | czapka absolwenta |
@@ -378,7 +378,7 @@ Klucze: przycisk 1–5 → `0,2`…`4,2`; 6–10 → `0,1`…`4,1`; pokrętło 1
 | 1 | `lock` | kłódka |
 | 2 | `app taskmgr` | wykres aktywności |
 | 3 | `desktop` | pulpit |
-| 4 | puste (część 6) | zasilanie |
+| 4 | `local.ss552.power` (×2 sen, 2 s restart — część 6) | zasilanie |
 | 5 | `screens-off` | monitor wyłączony |
 | 6 | `open pobrane` | pobieranie |
 | 7 | `open mikser` | suwaki |
@@ -428,7 +428,7 @@ Klucze: przycisk 1–5 → `0,2`…`4,2`; 6–10 → `0,1`…`4,1`; pokrętło 1
 - **K4.1** Mapa: każda pozycja §4.4 ma dokładnie tę akcję na tym przycisku tej strony; Nauka 5–8 i miejsca części 6–9 puste; przycisk 10 (`4,1`) na Gry / System / Nauka / Kod = `profile.backtoparent` z `ProfileUUID: ""`; Główna 8 / 9 / 10 i Nauka 9 = `profile.openchild`, którego `ProfileUUID` wskazuje istniejący podprofil Gry / System / Nauka / Kod; podprofile mają `DeviceModel` / `DeviceUUID` profilu głównego.
 - **K4.2** Akcje pluginu: każdy UUID `local.ss552.*` w profilu istnieje w manifeście pluginu (`ShortcutCatalog` + pokrętła); `sleep`, `restart`, `git-pull` nie występują w profilu.
 - **K4.3** Hotkeye (`system.hotkey`, `Coalesce: true`, `hotkeyRadioButtonIndex: -1`): `Hotkeys[0]` = Ctrl+Alt+Shift+F8 (`KeyCtrl`, `KeyOption`, `KeyShift`, `VKeyCode 119`), Alt+F10 (`KeyOption`, `121`), Alt+R (`KeyOption`, `82`); `KeyModifiers 65536`; `Hotkeys[1]`, `[2]` puste (`VKeyCode -1`); w całym profilu nie ma `VKeyCode 35` (End) ani innych hotkeyów.
-- **K4.4** Multimedia (`system.multimedia`): Główna 5 `actionIdx 1` (play/pause), Główna 6 `actionIdx 2` (następny).
+- **K4.4** Multimedia (`system.multimedia`): Główna 5 `actionIdx 1` (play/pause), Główna 6 `actionIdx 2` (następny). *(Od części 6: Główna 6 i 7 — §6.8, D45.)*
 - **K4.5** Pokrętła: `knob-master`, `knob-spotify`, `knob-discord`, `knob-foreground` w slotach `0,0`…`3,0` **każdej** strony (główna + 4 foldery).
 - **K4.6** Ikony: każdy niepusty przycisk i pokrętło ma `States[0].Image` = nazwa pliku PNG, który leży w `Images\` tej samej strony; PNG 126×126 (pokrętła 176×112); nazwy łacińskie bez spacji; manifest pluginu bez zmian (K3.9 dalej zielone).
 - **K4.7** Zapis: profil docelowy z `StreamDockConfig.ini` (urządzenie N4V25); `DeviceUUID` / `DeviceModel` / `DeviceSerialNumber` i nazwa folderu bez zmian; `Name` = „SS-552”; `Pages.Pages` = tylko strona główna, `Pages.Current` = strona główna; poprawny JSON w UTF-8 (cyrylica); zmieniane tylko pliki w folderze profilu docelowego — inne profile, `config`, pluginy bajt w bajt; `.A.bak` / `.B.bak` nietknięte.
@@ -532,12 +532,94 @@ Zachowania komend i kolejki z części 3 (K3.1–K3.10, sklejanie obrotów, `sho
 
 ---
 
-# Części 6–9 — zarys (szczegóły i numery K przy starcie części)
+# Część 6 — Stany i gesty (`feature/gesty`)
 
-## Część 6 — Stany i gesty (`feature/gesty`)
-- Ikony stanu: mikrofon (czerwona — wyłączony, zielona — włączony), wyjście (słuchawki / głośniki / „brak Arctis”) — przez `setImage` (nie `setState`, §3.0), odświeżanie zdarzeniami Core Audio, nie odpytywaniem.
-- System 4: ×2 = sen, przytrzymanie ~2 s = restart, pojedyncze = nic. Kod 2: naciśnięcie = status, przytrzymanie = pull. Wykonalne: plugin dostaje rzeczywiste czasy `keyDown` / `keyUp` (§3.0). Zapas: strona „Питание” (UKLAD).
-- Zarys K: detektor naciśnięć (pojedyncze / podwójne / długie) na fałszywym zegarze; stan → obraz.
+> Decyzje Wlada (2026-12-05, wszystkie wg rekomendacji): zwiad E6.0 przed SPEC; przycisk mute na AM8 niewidoczny dla Windows → ograniczenie przyjęte (2a); „brak Arctis” tylko bez urządzenia, stan słuchawek — część 8 (3a); zestaw stanów ikon + podgląd (4); gesty: przytrzymanie 2 s od razu, podwójne 400 ms, restart bez opóźnienia (5a); `local.ss552.power` + zmiana starych K (6); pamięć — pomiar + flagi bez zmian kodu (7a); powtórzenia w logu sklejane (8). **Zmiana UKLAD (prośba Wlada, „да”):** Główna 5 = Telegram, 6 = play/pause, 7 = następny utwór.
+
+## 6.0 Zwiad E6.0 (2026-12-05, przy Wladzie)
+Sonda `tools/zwiad/Sonda-Audio.cs` (`dotnet run`, tylko odczyt): `IMMNotificationClient` + `IAudioEndpointVolumeCallback` na aktywnych mikrofonach, kontrolnie odczyt stanu co 500 ms (POLL); log `%APPDATA%\StreamDeckSS552\sonda-audio_E60.log`.
+- **Z1** Przycisk mute na samym AM8 (2× z przerwą 5 s): **brak zdarzenia i brak zmiany w POLL** — Windows nie widzi wyciszenia sprzętowego (mute AM8 i mute Windows są niezależne).
+- **Z2** Przycisk 1 decku (`mic`) 2×: `OnNotify` Fifine `mute=True` / `mute=False` od razu (kontekst `GUID_NULL`), POLL potwierdza ~0,3 s później. Wywołania na wątkach MTA (3, 6), nie na wątku STA sondy.
+- **Z3** Diod AM8 przy `mic` (stara R2.2): **nie zmienia się** (Wlad).
+- **Z4** Arctis wyłączone i włączone: urządzenie dalej `ACTIVE` (dongiel), **żadnego zdarzenia** — wyłączenie słuchawek nie jest widoczne w Core Audio.
+- **Z5** Szum zdarzeń: przez ~1,5 min jedno `OnPropertyValueChanged` (GS3) — zdarzeń mało.
+- Pamięć pluginu (2026-12-05, proces z 02:59): zestaw roboczy 93 MB = **42 MB prywatne** + ~51 MB współdzielonych obrazów DLL (`nvml.dll` 23,5 MB, `System.Private.CoreLib` 15 MB, `shell32`, …); bajty prywatne 46,6 MB.
+
+## 6.1 Cel
+Przyciski pokazują stan: mikrofon (włączony / wyciszony / brak), wyjście (słuchawki / głośniki / głośniki bez Arctis / inne) — od razu po zmianie, także zrobionej poza deckiem (Ustawienia, mikser). System 4: ×2 = sen, przytrzymanie 2 s = restart. Kod 2: krótko = status, przytrzymanie 2 s = pull. Przy okazji: nowa kolejność Główna 5–7, mniej pamięci (jeśli tanio), log bez powtórzeń.
+
+## 6.2 Granice
+**Wchodzi:** ikony stanu `mic` i `output` (`setImage` PNG), zdarzenia Core Audio (`IAudio.Watch`), gesty `power` i `git-status` w pluginie, akcja `local.ss552.power` w manifeście, profil (Główna 5–7, System 4), 7 ikon stanu w stylu A (podgląd → wybór Wlada), pomiar pamięci i flagi środowiska .NET, sklejanie powtórzeń w logu.
+**Nie wchodzi:** mute sprzętowy AM8 na ikonie (Z1 — niewykonalne bez odpytywania / HID); stan „słuchawki wyłączone” (Z4 — część 8, HeadsetControl); potwierdzenie na przycisku przy geście (`showOk`); opóźniony / odwoływalny restart; strona „Питание” (zapas niepotrzebny — gesty działają); stany innych przycisków; zmiany głośności poza deckiem na pasku (dalej jak §5.2); zmiany kodu dla pamięci.
+
+## 6.3 Decyzje części 6
+- **D37** Ikona mikrofonu pokazuje **tylko wyciszenie Windows** urządzenia `audio.microphone` (Z1). Wyciszenie przyciskiem na AM8 jest niezależne — ikona może być zielona przy wyciszonym AM8 (ograniczenie przyjęte, decyzja 2a).
+- **D38** „Bez Arctis” = brak **aktywnego** urządzenia `audio.headphones` (dongiel wyjęty / urządzenie wyłączone w Windows). Słuchawki wyłączone przy podłączonym donglu = Arctis obecne (Z4); prawdziwy stan słuchawek — część 8.
+- **D39** Stany (nazwa = plik ikony `assets/ikony/<nazwa>.png`, 126×126, styl A, rysuje `Rysuj-Ikony.ps1`):
+  - `mic`: `mic-on` (Fifine aktywny, mute = nie; zielony #22C55E), `mic-off` (mute = tak; czerwony #EF4444), `mic-brak` (Fifine nieaktywny; szary).
+  - `output` (domyślne wyjście roli Console): `output-sluchawki` (= Arctis), `output-glosniki` (= GS3, Arctis aktywne), `output-bez-arctis` (= GS3, Arctis brak; głośnik + mały znak „brak słuchawek”), `output-inne` (inne urządzenie albo brak domyślnego; szary głośnik). Akcent `output-*` — #8B5CF6 (Główna).
+  - Ostateczny wygląd — podgląd E6.1, wybiera Wlad. Obraz wysyłany `setImage` jako `data:image/png;base64,…` (§3.0: PNG na przycisku ✅). Statyczne `mic.png` / `output.png` w profilu zostają (widoczne do rejestracji pluginu).
+- **D40** Stan czytany tylko odczytem (bez `Set*`), nazwy urządzeń z konfigu jak w K2.1 / K2.2 (fragment nazwy, tylko aktywne urządzenia), konfig czytany przy każdym odczycie (D15).
+- **D41** Zdarzenia zamiast odpytywania: `IAudio.Watch(Action changed)` → `IDisposable`. Windows: `IMMNotificationClient` (domyślne urządzenie, dodanie / usunięcie / zmiana stanu) + `IAudioEndpointVolumeCallback` na każdym aktywnym urządzeniu nagrywania; po zmianie listy urządzeń rejestracja odnawiana poza callbackiem (dokumentacja zabrania rejestracji w `IMMNotificationClient`), osobnym enumeratorem. `changed` przychodzi z wątków MTA (Z2) → plugin tylko wkłada do kolejki jedno zdarzenie „audio” (kolejne sklejane, dopóki czeka); stan czyta i obrazy wysyła wątek STA (D34). Po komendzie `mic` / `output` stan czytany od razu (nie czekamy na zdarzenie). `Watch` tylko w trybie pluginu.
+- **D42** Konteksty stanu: plugin zapamiętuje widoczne konteksty akcji `local.ss552.mic` / `local.ss552.output` (`willAppear` → dodaj + od razu obraz, `willDisappear` → usuń; po powrocie z folderu host pokazuje obraz z profilu → wysłać ponownie). Obraz tylko gdy stan kontekstu się zmienił. Inne przyciski — nigdy `setImage`.
+- **D43** Gesty (stałe w kodzie): przytrzymanie **2 s**, okno podwójnego **400 ms** (od `keyUp` pierwszego do `keyDown` drugiego; sonda: ~90 ms). Czas zdarzenia = chwila odbioru z WebSocketu (komenda w kolejce nie przesuwa czasów). Przytrzymanie wykonuje komendę **w chwili 2 s**, bez czekania na puszczenie; późniejsze `keyUp` — nic. `willDisappear` kontekstu w trakcie gestu → gest anulowany (zgubione `keyUp` nie może zrestartować PC).
+  - `local.ss552.power` (System 4): drugie krótkie naciśnięcie w oknie → `sleep` (na `keyDown` drugiego); przytrzymanie 2 s → `restart` (od razu `shutdown /r /t 0`, decyzja 5a — ryzyko: niezapisana praca); pojedyncze → nic; trzecie szybkie naciśnięcie po `sleep` = nowe pierwsze.
+  - `local.ss552.git-status` (Kod 2): `keyUp` przed 2 s → `git-status`; 2 s → `git-pull` (`--ff-only`, §5).
+  - Komendy gestów idą tą samą drogą co inne (`App.Run`, kolejka, `showAlert` przy błędzie — K3.6).
+- **D44** `local.ss552.power` — nowa akcja `Keypad` w manifeście (nazwa „SS-552: power (×2 sen, 2 s restart)”, ikona jak inne); **nie** wpis `ShortcutCatalog` (to nie komenda CLI, `.lnk` nie powstaje). Kod 2 zostaje `local.ss552.git-status` (UUID bez zmian; zmienia się tylko obsługa w pluginie; `PluginActions.Command` i CLI `git-status` bez zmian).
+- **D45** Profil (§4.4 zmieniona): Główna 5 = `app telegram`, 6 = Multimedia play/pause (`actionIdx 1`), 7 = Multimedia następny (`actionIdx 2`); System 4 = `local.ss552.power`, ikona `power.png`.
+- **D46** Pamięć (decyzja 7a): z 93 MB zestawu roboczego tylko ~42 MB to pamięć prywatna (§6.0) — reszta to współdzielone DLL. Eksperyment bez zmian kodu, flagi w `Ss552.csproj` po kolei: `ConcurrentGarbageCollection=false`, `System.GC.ConserveMemory`, `InvariantGlobalization` (bez ICU; kod używa `InvariantCulture` / `Ordinal`), ewentualnie ReadyToRun. Przyjęte tylko, gdy prywatny zestaw roboczy pluginu spada ≥ 20 % (ten sam scenariusz: 10 min z paskiem + obroty), wszystkie testy zielone, start CLI nie wolniejszy; inaczej — tylko wpis wyniku w §6.0.
+- **D47** Log: kolejne identyczne wpisy (poziom + treść) jednej instancji `FileLog` nie są zapisywane; przed następnym innym wpisem — linia `[INF] poprzedni wpis powtorzony N razy`. Usuwa zalew `[ERR] … brak dzwieku` przy obrocie pokrętła bez Discorda / Spotify. Licznik w pamięci procesu (CLI bez zmian w praktyce: jeden wpis na proces); dostęp z kilku wątków pod blokadą.
+
+## 6.4 Zadania i kolejność
+- **E6.0** Zwiad (§6.0) ✅ 2026-12-05; UKLAD Główna 5–7 zmieniony ✅.
+- **E6.1** Ikony stanu: 7 wierszy w `tools/ikony/ikony.csv` (+ kolory stanów w `Rysuj-Ikony.ps1`), podgląd → wybór Wlada → 7 PNG w `assets/ikony/` (osadzane w Core jak reszta).
+- **E6.2** Szkielet (zaślepki): `IAudio.Watch`, odczyt stanu, gesty, ikony stanu w `PluginHost`, akcja `power`; testy K6.1–K6.10 (czerwone); zmiany starych testów wg §6.8 (K3.9, K4.1, K4.4 + `ProfileLayoutExpect`) — czerwone do E6.3; reszta starych zielona.
+- **E6.3** Kod Core → zielone (testów nie zmieniać).
+- **E6.4** Windows: `WindowsAudio.Watch` (callbacki COM, odnawianie rejestracji), `deploy.ps1` przy Wladzie (kopia `StreamDock`, nowy profil); R6.1–R6.6, R6.8.
+- **E6.5** Pamięć (D46): pomiar przed / po flagach na wdrożonym pluginie; R6.7.
+- **E6.6** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, TODO, README; „ok” → fast-forward do `main`.
+
+## 6.5 Kryteria gotowości
+- **K6.1** Kod 2 (fałszywy zegar): `keyDown` + `keyUp` po < 2 s → `git-status` dokładnie raz, w chwili `keyUp`; trzymanie 2 s → `git-pull` dokładnie raz w chwili 2 s (bez `keyUp`), późniejsze `keyUp` → nic; nigdy obie komendy z jednego naciśnięcia; sam `keyDown` przed 2 s → nic.
+- **K6.2** System 4: dwa krótkie naciśnięcia, drugie `keyDown` ≤ 400 ms po pierwszym `keyUp` → `sleep` raz, w chwili drugiego `keyDown`; pojedyncze → nic (także po upływie okna); drugie po > 400 ms → nic (nowe pierwsze); trzymanie 2 s → `restart` raz, w chwili 2 s; trzecie szybkie naciśnięcie po `sleep` → nic; drugie naciśnięcie trzymane 2 s po `sleep` → bez `restart`.
+- **K6.3** Czasy i anulowanie: czas zdarzenia = odbiór (komenda blokująca 1 s w kolejce nie zamienia krótkiego naciśnięcia w przytrzymanie, ani dwóch szybkich w dwa pojedyncze); `willDisappear` kontekstu w trakcie trzymania → brak `restart` / `git-pull`; `keyUp` bez `keyDown` → nic; gesty różnych kontekstów niezależne.
+- **K6.4** Inne przyciski bez zmian: `keyDown` każdej innej akcji `ShortcutCatalog` → komenda od razu (K3.4); `PluginActions.Command` bez zmian; błąd komendy gestu → `showAlert` na kontekście (K3.6); pokrętła i pasek bez zmian (K5.x).
+- **K6.5** Stan audio (fałszywy `IAudio`): `mic-on` / `mic-off` / `mic-brak` i `output-sluchawki` / `output-glosniki` / `output-bez-arctis` / `output-inne` wg D39 (nazwy z konfigu, tylko aktywne urządzenia, rola Console); żadnego `Set*`; niejednoznaczna nazwa → stan `*-brak` / `output-inne` bez wyjątku.
+- **K6.6** Ikony stanu w pluginie (fałszywa Stream Station): `willAppear` `mic` / `output` → od razu `{"event":"setImage","context":…,"payload":{"image":"data:image/png;base64,…","target":0}}`, obraz = bajty `<stan>.png` z zasobów; zmiana stanu + powiadomienie → nowy obraz tylko dla widocznych kontekstów tej akcji; ten sam stan → nic; `willDisappear` → koniec obrazów; ponowny `willAppear` → obraz ponownie; po komendzie `mic` / `output` → obraz nowego stanu bez powiadomienia; inne przyciski i pokrętła nie dostają ikon stanu.
+- **K6.7** Wątki: `changed` wywołane z obcego wątku → odczyt stanu i `setImage` tylko na wątku `ss552-plugin`; 100 powiadomień naraz → najwyżej kilka odczytów i jeden obraz na zmianę; `Watch` wywołane raz po starcie pluginu, zwolnione (`Dispose`) przy końcu; w CLI — nigdy; wyjątek z `Watch` → `[ERR]` w logu, plugin działa dalej bez zdarzeń.
+- **K6.8** Manifest i profil: manifest = wpisy `ShortcutCatalog` + 4 pokrętła + `local.ss552.power` (`Keypad`) — `ShortcutCatalog.Entries.Count + 5` akcji, UUID unikalne; profil: Główna 5 = `local.ss552.app-telegram`, 6 = Multimedia `actionIdx 1`, 7 = Multimedia `actionIdx 2`; System 4 = `local.ss552.power` z `power.png` w `Images\` strony; `sleep`, `restart`, `git-pull` dalej nie w profilu (K4.2).
+- **K6.9** Log: 10 identycznych wpisów → 1 linia, a przed następnym innym wpisem `poprzedni wpis powtorzony 9 razy`; różna treść albo poziom → osobne linie; pisanie z 2 wątków naraz bez wyjątku i bez zgubionych innych wpisów; rotacja 1 MB bez zmian (K1.12).
+- **K6.10** Zasoby: 7 PNG stanu (D39) w `assets/ikony/`, 126×126, osadzone w Core; ikony profilu i manifestu bez zmian (K3.9 / K4.6 poza §6.8).
+
+## 6.6 Ręczne kontrole
+- **R6.1** `mic`: przycisk → ikona zielona / czerwona w ≤ ~1 s; wyciszenie w Ustawieniach Windows → ikona też się zmienia; przycisk na AM8 → ikona bez zmian (D37).
+- **R6.2** `output`: przycisk → słuchawki / głośniki; zmiana domyślnego wyjścia w Windows → ikona; Discord dalej na Arctis.
+- **R6.3** (opcjonalnie) wyjęty dongiel Arctis → `output-bez-arctis`; po włożeniu → wraca.
+- **R6.4** System 4: pojedyncze → nic; ×2 → sen (S0, nie hibernacja; R1.5); przytrzymanie 2 s → restart (**przed testem Wlad zapisuje pracę**; po restarcie Stream Station i plugin wracają).
+- **R6.5** Kod 2: krótko → terminal z `git fetch` + `git status`; przytrzymanie 2 s → terminal z `git pull --ff-only`.
+- **R6.6** Główna 5–7 = Telegram, play/pause, następny; folder → powrót → ikony stanu od razu aktualne.
+- **R6.7** Pamięć: prywatny zestaw roboczy przed / po flagach (D46) w tym samym scenariuszu; decyzja zapisana w §6.0.
+- **R6.8** Obroty pokrętła Discord przy wyłączonym Discordzie → w `log.txt` jedna linia + licznik powtórzeń.
+
+## 6.7 Ryzyka części 6
+- Callbacki COM z wątków MTA + wątek STA pluginu → tylko kolejka (D41); obiekty `IAudioEndpointVolume` z rejestracją muszą żyć do `Unregister` (inaczej brak zdarzeń albo awaria przy zamknięciu).
+- Restart przy przytrzymaniu bez opóźnienia — przypadkowe 2 s = utrata niezapisanej pracy (decyzja 5a); zgubione `keyUp` zabezpieczone przez D43 (`willDisappear`).
+- `sleep` blokuje wątek STA do wybudzenia — zdarzenia z tego czasu czekają w kolejce (powtórzenia sklejane); po wybudzeniu stan ikon czytany ponownie przy pierwszym zdarzeniu.
+- Flagi pamięci zmieniają zachowanie środowiska (np. `InvariantGlobalization` — kultura) → tylko przy zielonych wszystkich testach i R6.7.
+- Mute AM8 niezależny od Windows (D37) — możliwe „zielona ikona, a nikt nie słyszy”.
+
+## 6.8 Czego nie zmieniać w części 6 (oprócz §5) i zmiany starych kryteriów
+Nie zmieniać: protokołu i kolejki z części 3 poza gestami (K3.1–K3.8, K3.10), paska i OSD (K5.x), formatu `config.json` (bez nowych kluczy), `StreamDockConfig.ini`, cudzych pluginów, roli Communications.
+Zmiany starych kryteriów (wymaganie się zmienia — testy poprawiane w E6.2, zgłoszone Wladowi):
+- **K3.9** manifest: `Entries.Count + 4` → `+ 5` (akcja `power`).
+- **K4.1** mapa: System 4 nie jest już puste (`local.ss552.power`); Główna 5–7 wg D45.
+- **K4.4** Multimedia: play/pause na Główna **6**, następny na Główna **7** (było 5, 6).
+- `ProfileLayoutExpect` (oczekiwany układ w testach) — wg D45.
+
+---
+
+# Części 7–9 — zarys (szczegóły i numery K przy starcie części)
 
 ## Część 7 — Cooler Boost (`feature/cooler`)
 - **E7.0 zwiad przy Wladzie:** `tools/zwiad/Zmierz-CoolerBoost.ps1` (tylko odczyt, UAC) — w trakcie Cooler Boost wł./wył. w MSI Center → potwierdzić bit 7 w `Get_Data(0x98)`; potem jeden kontrolowany zapis `Set_Data` przy Wladzie.
