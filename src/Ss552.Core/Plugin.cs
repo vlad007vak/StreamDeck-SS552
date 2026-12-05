@@ -171,7 +171,7 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
                 while (queue.Count == 0 && !closed)
                 {
                     if (strip is null) Monitor.Wait(queue);
-                    else if (!Monitor.Wait(queue, Clamp(strip.Wait()))) break;
+                    else if (!Monitor.Wait(queue, StripWait(strip))) break;
                 }
                 if (closed) return;
                 if (queue.Count > 0) e = Next();
@@ -181,8 +181,20 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
         }
     }
 
-    private static TimeSpan Clamp(TimeSpan t) =>
-        t < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : t > TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : t;
+    // Blad paska nie moze zabic watku (przyciski przestalyby dzialac)
+    private TimeSpan StripWait(Strip s)
+    {
+        try
+        {
+            var t = s.Wait();
+            return t < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : t > TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : t;
+        }
+        catch (Exception ex)
+        {
+            log.Error($"pasek: {ex.GetType().Name}: {ex.Message}");
+            return TimeSpan.FromSeconds(1);
+        }
+    }
 
     // pod blokada kolejki
     private PluginEvent Next()
