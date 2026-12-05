@@ -59,6 +59,22 @@ public sealed class K6_09_LogPowtorzenia : IDisposable
     }
 
     [Fact]
+    public void VolumeBezDzwieku_RozneKroki_JednaLiniaBezKroku()
+    {
+        // R6.8: obroty daja rozne kroki (1, 4, -3) - wpis bledu bez kroku, zeby sie sklejal
+        using var env = Stanowisko.Env();
+        var app = new App(env.P, env.Paths, TestEnv.ExePath, env.A);
+
+        foreach (var n in new[] { "1", "4", "-3", "1" }) Assert.Equal(App.Error, app.Run(["volume", "discord", n]));
+        Assert.Equal(App.Usage, app.Run(["volume"]));
+
+        var linie = File.ReadAllLines(env.Paths.LogFile).Select(l => l[20..]).ToArray();
+        Assert.Equal(3, linie.Length);
+        Assert.StartsWith("[ERR] volume discord: InvalidOperationException: brak dzwieku", linie[0]);
+        Assert.Equal("[INF] poprzedni wpis powtorzony 3 razy", linie[1]);
+    }
+
+    [Fact]
     public void DwaWatki_BezWyjatku_WszystkieRozneWpisy()
     {
         var a = Task.Run(() => { for (var i = 0; i < 300; i++) log.Info("a" + i); });

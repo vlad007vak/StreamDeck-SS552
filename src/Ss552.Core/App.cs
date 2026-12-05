@@ -38,7 +38,9 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
         }
         catch (Exception e)
         {
-            log.Error($"{string.Join(' ', args)}: {e.GetType().Name}: {e.Message}");
+            // volume bez kroku: obroty pokretla daja rozne kroki, a wpis ma sie sklejac (D47, R6.8)
+            var what = args is ["volume", var target, _] ? "volume " + target : string.Join(' ', args);
+            log.Error($"{what}: {e.GetType().Name}: {e.Message}");
             return Error;
         }
     }
