@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 (`feature/profil`): SPEC przyjęty 2026-12-04, zwiad E4.0 ✅ (§4.0, Z1–Z5); E4.1 ✅ (styl A, 50 ikon w `assets/ikony/`), E4.2 ✅, E4.3 ✅ (367/367); następny krok E4.4 — wdrożenie przy Wladzie + R4.x.**
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. Następna — część 5 (pokrętła i pasek).
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -420,7 +420,9 @@ Klucze: przycisk 1–5 → `0,2`…`4,2`; 6–10 → `0,1`…`4,1`; pokrętło 1
 - **E4.3** Kod → zielone (testów nie zmieniać); pełny zestaw ikon w wybranym stylu.
   - *✅ 2026-12-05:* `Profile.cs` — `ProfileLayout` (§4.4) + `ProfileWriter`; ikony osadzone w Core (`Ss552.Core.ikony.*`); `deploy.ps1` woła `ss552 profile "<StreamDock>"` po manifeście pluginu. **367/367** zielone, testów nie zmieniano. Próba na kopii prawdziwego profilu (scratch, prawdziwy ini z podmienioną ścieżką): kod 0, układ i obrazy jak w §4.4.
 - **E4.4** `deploy.ps1` z `profile`; wdrożenie przy Wladzie; R4.x.
+  - *✅ 2026-12-05:* wdrożenie przy Wladzie (kopia `kopie\StreamDock_2026-12-05_020414`), kod 0; R4.1–R4.5 ✅ na deku z Wladem (obraz pokrętła z `Images\` profilu widoczny na pasku — ryzyko §4.8 zamknięte); R4.6 ✅ — restart Stream Station + ponowny `deploy.ps1` (kopia `StreamDock_2026-12-05_022157`): 87 plików profilu bajt w bajt, różni się tylko `manifest.json.A.bak` (rotuje go sama Stream Station). Stare puste podprofile i obrazy z poprzedniego profilu zostają w folderze (nieużywane; nic nie usuwamy).
 - **E4.5** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, „ok” → scalenie do `main`.
+  - *✅ 2026-12-05:* K4.1–K4.10 ✅, R4.1–R4.6 ✅; „ok” Wlada → fast-forward `feature/profil` do `main`.
 
 ## 4.6 Kryteria gotowości
 - **K4.1** Mapa: każda pozycja §4.4 ma dokładnie tę akcję na tym przycisku tej strony; Nauka 5–8 i miejsca części 6–9 puste; przycisk 10 (`4,1`) na Gry / System / Nauka / Kod = `profile.backtoparent` z `ProfileUUID: ""`; Główna 8 / 9 / 10 i Nauka 9 = `profile.openchild`, którego `ProfileUUID` wskazuje istniejący podprofil Gry / System / Nauka / Kod; podprofile mają `DeviceModel` / `DeviceUUID` profilu głównego.
