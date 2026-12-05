@@ -8,8 +8,8 @@ public sealed class K4_04_Multimedia : IDisposable
     public void Dispose() => f.Dispose();
 
     [Theory]
-    [InlineData("4,2", 1)] // Glowna 5 - play/pause
-    [InlineData("0,1", 2)] // Glowna 6 - nastepny
+    [InlineData("0,1", 1)] // Glowna 6 - play/pause (od czesci 6, SPEC 6.8)
+    [InlineData("1,1", 2)] // Glowna 7 - nastepny
     public void Glowna_Multimedia(string klucz, int actionIdx)
     {
         Assert.Equal(App.Ok, f.Run());

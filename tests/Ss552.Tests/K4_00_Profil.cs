@@ -169,8 +169,9 @@ internal static class ProfileLayoutExpect
     {
         ["glowna"] = new()
         {
-            ["0,2"] = P + "mic", ["1,2"] = Hotkey, ["2,2"] = P + "output", ["3,2"] = P + "app-claude", ["4,2"] = Media,
-            ["0,1"] = Media, ["1,1"] = P + "app-telegram", ["2,1"] = OpenChild, ["3,1"] = OpenChild, ["4,1"] = OpenChild,
+            // Glowna 5-7 = Telegram, play/pause, nastepny (czesc 6, D45)
+            ["0,2"] = P + "mic", ["1,2"] = Hotkey, ["2,2"] = P + "output", ["3,2"] = P + "app-claude", ["4,2"] = P + "app-telegram",
+            ["0,1"] = Media, ["1,1"] = Media, ["2,1"] = OpenChild, ["3,1"] = OpenChild, ["4,1"] = OpenChild,
         },
         ["gry"] = new()
         {
@@ -179,7 +180,7 @@ internal static class ProfileLayoutExpect
         },
         ["system"] = new()
         {
-            ["0,2"] = P + "lock", ["1,2"] = P + "app-taskmgr", ["2,2"] = P + "desktop", ["4,2"] = P + "screens-off",
+            ["0,2"] = P + "lock", ["1,2"] = P + "app-taskmgr", ["2,2"] = P + "desktop", ["3,2"] = P + "power", ["4,2"] = P + "screens-off",
             ["0,1"] = P + "open-pobrane", ["1,1"] = P + "open-mikser", ["3,1"] = P + "open-ustawienia", ["4,1"] = Back,
         },
         ["nauka"] = new()
