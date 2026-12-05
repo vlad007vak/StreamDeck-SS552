@@ -1,6 +1,6 @@
 # Źródła glifów (SPEC D22)
 
-Pobrane 2026-12-05 przez jsDelivr, tylko pliki używane w `../ikony.csv`.
+Pobrane 2026-12-05 przez jsDelivr, pliki używane w `../ikony.csv` + 2 zapasowe (`arrow_hook_up_left`, `beaker`).
 
 | Folder | Paczka | Wersja | Licencja |
 |---|---|---|---|
