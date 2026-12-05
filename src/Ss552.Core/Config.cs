@@ -13,6 +13,7 @@ public sealed class Ss552Config
     public Dictionary<string, AppEntry> Apps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> Links { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public AudioConfig Audio { get; set; } = new();
+    public WeatherConfig Weather { get; set; } = new();
 }
 
 public sealed class AppEntry
@@ -30,6 +31,13 @@ public sealed class AudioConfig
     public int StepPercent { get; set; } = 2;
     public string Spotify { get; set; } = "";
     public string Discord { get; set; } = "";
+}
+
+/// <summary>Pogoda na pasku (czesc 5, D36).</summary>
+public sealed class WeatherConfig
+{
+    public double Latitude { get; set; }
+    public double Longitude { get; set; }
 }
 
 public sealed class ConfigException(string message) : Exception(message);

@@ -85,7 +85,9 @@ public static class PluginActions
 }
 
 /// <summary>Tryb pluginu: WebSocket do Stream Station, komendy po kolei na jednym watku STA (D12, D15).</summary>
-public sealed class PluginHost(Func<string[], int> run, FileLog log)
+/// <param name="strip">Pasek (czesc 5); null = bez obrazow (jak w czesci 3).</param>
+/// <param name="level">Poziom celu pokretla po komendzie (OSD).</param>
+public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? strip = null, Func<string, KnobLevel>? level = null)
 {
     private readonly Queue<PluginEvent> queue = new();
     private bool closed;

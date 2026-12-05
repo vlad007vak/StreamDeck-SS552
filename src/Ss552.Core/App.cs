@@ -6,7 +6,7 @@ namespace Ss552.Core;
 public sealed class UsageException(string message) : Exception(message);
 
 /// <summary>Wejscie CLI: ss552.exe &lt;komenda&gt; [argumenty] (SPEC 1.3).</summary>
-public sealed class App(IPlatform platform, AppPaths paths, string? exePath = null, IAudio? audio = null)
+public sealed class App(IPlatform platform, AppPaths paths, string? exePath = null, IAudio? audio = null, ISensors? sensors = null)
 {
     public const int Ok = 0;
     public const int Error = 1;
@@ -70,6 +70,9 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
             default: throw new UsageException("nieznana komenda: " + command);
         }
     }
+
+    /// <summary>Poziom celu pokretla do OSD (D30); tylko odczyt.</summary>
+    public KnobLevel Level(string target) => throw new NotImplementedException();
 
     private AudioCommands Audio(Ss552Config c) =>
         new(platform, audio ?? throw new InvalidOperationException("audio niedostepne"), c.Audio, log);

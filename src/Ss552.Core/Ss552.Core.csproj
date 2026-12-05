@@ -12,6 +12,9 @@
     <EmbeddedResource Include="plugin-icon.png" LogicalName="Ss552.Core.icon.png" />
     <!-- ikony profilu (D22): ProfileWriter kopiuje je do Images\ stron -->
     <EmbeddedResource Include="..\..\assets\ikony\*.png" LogicalName="Ss552.Core.ikony.%(Filename)%(Extension)" />
+    <!-- glify paska (czesc 5, D27): sciezki SVG segmentow -->
+    <EmbeddedResource Include="..\..\tools\ikony\glify\fluent\*.svg" LogicalName="Ss552.Core.glify.fluent.%(Filename)" />
+    <EmbeddedResource Include="..\..\tools\ikony\glify\simple\*.svg" LogicalName="Ss552.Core.glify.simple.%(Filename)" />
   </ItemGroup>
 
 </Project>

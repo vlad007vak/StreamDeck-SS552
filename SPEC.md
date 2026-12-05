@@ -489,7 +489,8 @@ Pasek nad pokrętłami żyje: stale 4 segmenty informacji (zegar, pogoda w Kosza
 ## 5.4 Zadania i kolejność
 - **E5.0** Stan wyjściowy (§5.0) ✅ 2026-12-05.
 - **E5.1** ✅ 2026-12-05 (glify w repo, podgląd `tools/pasek/podglad.png`, Wlad wybrał wariant 2). Glify pogody i wyciszenia (pobranie — „да” jest) do `tools/ikony/glify/fluent/` (+ `ZRODLA.md`); podgląd: makiety SVG wszystkich rodzajów segmentu (zegar, pogoda dzień / noc, CPU, GPU, OSD: zwykły, wyciszony, brak sesji, długa nazwa) tylko z elementami SVG Tiny → PNG (Edge headless) → Wlad wybiera / poprawia wygląd.
-- **E5.2** Szkielet (zaślepki): `ISensors`, rysowanie segmentów, stan paska, pogoda, odczyt poziomu; testy K5.1–K5.9 (czerwone); stare 367 zielone.
+- **E5.2** Szkielet (zaślepki): `ISensors`, rysowanie segmentów, stan paska, pogoda, odczyt poziomu; testy K5.1–K5.10 (czerwone); stare 367 zielone.
+  - *✅ 2026-12-05:* `src/Ss552.Core/Strip.cs` (zaślepki: `ISensors`, `Weather`, `StripSvg`, `Strip`), `App.Level`, `WeatherConfig`, `PluginHost(…, strip, level)`, glify osadzone w Core (`Ss552.Core.glify.*`); 122 testy `K5_01…K5_10` + obsługa `K5_00_Pasek.cs` (`FakeTime`, `FakeSensors`, prawdziwa próbka Open-Meteo, `PasekRun`): 120 czerwonych, 2 zielone na zaślepce (strażnicy: przycisk bez `setImage`, zły typ w konfigu); stare 367 zielone.
 - **E5.3** Kod Core → zielone (testów nie zmieniać).
 - **E5.4** Windows: `ISensors` (`GetSystemTimes`, NVML, HTTP), przekazanie do pluginu; `deploy.ps1` przy Wladzie; R5.x.
 - **E5.5** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, TODO, README; „ok” → fast-forward do `main`.
