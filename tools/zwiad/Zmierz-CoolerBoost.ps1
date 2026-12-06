@@ -1,6 +1,7 @@
 # Zwiad Cooler Boost (SPEC, czesc 7): TYLKO ODCZYT przez WMI MSI_ACPI, zadnego Set_*.
 # Uruchomic jako administrator (WMI MSI_ACPI bez admina: "Odmowa dostepu").
 # W trakcie pomiaru w MSI Center wlaczyc Cooler Boost, odczekac ~10 s, wylaczyc.
+# Co 10 s: Get_Fan(0) i Get_Temperature(0) - obroty potwierdzaja Cooler Boost, temperatura = czy EC podaje CPU (czesc 5).
 # Hipoteza (msi-ec + napis w API_NB_Base Module.dll "EC address 0x98"): Cooler Boost = bit 7 bajtu EC 0x98,
 # a Get_Data z podfunkcja 0x98 zwraca ten bajt w Bytes[1] (Bytes[0] = flaga powodzenia).
 param(
@@ -42,15 +43,22 @@ Write-Log ('Get_WMI  : ' + (Format-Hex (Get-Msi 'Get_WMI' $null) 4))
 Write-Log ('Get_EC   : ' + (Format-Hex (Get-Msi 'Get_EC' $null)))
 
 $poprzedni = $null
+$nastepnyOdczyt = Get-Date
 $koniec = (Get-Date).AddSeconds($Sekundy)
 while ((Get-Date) -lt $koniec) {
     try {
         $b = Get-Msi 'Get_Data' 0x98
-        $stan = '{0} | bajt[1]=0x{1:X2} bit7={2}' -f (Format-Hex $b 4), $b[1], (($b[1] -shr 7) -band 1)
+        $stan = 'bajt[1]=0x{0:X2} bit7={1} | {2}' -f $b[1], (($b[1] -shr 7) -band 1), (Format-Hex $b)
     } catch {
         $stan = 'BLAD: ' + $_.Exception.Message
     }
     if ($stan -ne $poprzedni) { Write-Log "Get_Data(0x98): $stan"; $poprzedni = $stan }
+    if ((Get-Date) -ge $nastepnyOdczyt) {
+        foreach ($m in 'Get_Fan', 'Get_Temperature') {
+            try { Write-Log ('{0,-15}: {1}' -f $m, (Format-Hex (Get-Msi $m 0))) } catch { Write-Log "$m BLAD: $($_.Exception.Message)" }
+        }
+        $nastepnyOdczyt = (Get-Date).AddSeconds(10)
+    }
     Start-Sleep -Milliseconds $OdstepMs
 }
 Write-Log '=== Koniec'
