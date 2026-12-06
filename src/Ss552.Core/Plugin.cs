@@ -89,7 +89,7 @@ public static class PluginActions
 /// <summary>Tryb pluginu: WebSocket do Stream Station, komendy po kolei na jednym watku STA (D12, D15).</summary>
 /// <param name="strip">Pasek (czesc 5); null = bez obrazow (jak w czesci 3).</param>
 /// <param name="level">Poziom celu pokretla po komendzie (OSD).</param>
-/// <param name="icons">Ikony stanu mic / output (czesc 6); null = bez.</param>
+/// <param name="icons">Ikony stanu mic / output / cooler (czesci 6, 7); null = bez.</param>
 /// <param name="watch">Powiadomienia Core Audio (IAudio.Watch, D41); null = bez.</param>
 /// <param name="time">Zegar czasow odbioru zdarzen (gesty, D43); null = systemowy.</param>
 public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? strip = null, Func<string, KnobLevel>? level = null,
@@ -307,6 +307,7 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
         // pokretlo z paskiem: zamiast trojkata (zaslania segment) OSD "нет звука" (D29)
         if (code != App.Ok && context is not null && !knob) Send("showAlert", new JsonObject { ["event"] = "showAlert", ["context"] = context });
         if (command[0] is "mic" or "output") icons?.Changed(); // stan od razu, bez czekania na zdarzenie (D41)
+        else if (command[0] == "cooler") icons?.Changed("cooler"); // plik swiezy po toggle - bez drugiego pomocnika (D53)
     }
 
     // Poziom do OSD; blad odczytu -> "нет звука" zamiast przerwania petli

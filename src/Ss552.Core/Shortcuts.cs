@@ -16,6 +16,7 @@ public static class ShortcutCatalog
             "vs", "vscode", "terminal", "claude-code", "git-status", "git-pull", "github", "build-test",
             "lock", "desktop", "screens-off", "sleep", "restart",
             "mic", "output",
+            "cooler",
         }.Select(c => new ShortcutEntry(c, c)),
     ];
 

@@ -12,4 +12,8 @@
     <ProjectReference Include="..\Ss552.Core\Ss552.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="10.0.15" />
+  </ItemGroup>
+
 </Project>

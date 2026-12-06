@@ -28,7 +28,7 @@ public static class ProfileLayout
             P("mic"), Hotkey(true, true, true, 0x77, "deafen"), P("output"), P("app-claude"), P("app-telegram"),
             Media(1, "play-pause"), Media(2, "next"), Folder("gry"), Folder("system"), Folder("nauka")),
         Page("gry",
-            P("app-steam"), P("app-epic"), P("app-discord"), null, null,
+            P("app-steam"), P("app-epic"), P("app-discord"), P("cooler"), null,
             P("open-cs2"), P("open-fortnite"), Hotkey(false, true, false, 0x79, "clip"), Hotkey(false, true, false, 0x52, "overlay"), Back("gry")),
         Page("system",
             P("lock"), P("app-taskmgr"), P("desktop"), new DeckSlot(PluginActions.Power, "SS-552: power", "power"), P("screens-off"),

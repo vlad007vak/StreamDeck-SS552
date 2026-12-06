@@ -36,6 +36,11 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
             log.Error(e.Message);
             return Usage;
         }
+        catch (CoolerException e)
+        {
+            log.Error("cooler: " + e.Message); // komunikat pomocnika albo "brak pomocnika" (D52, D54)
+            return Error;
+        }
         catch (Exception e)
         {
             // volume bez kroku: obroty pokretla daja rozne kroki, a wpis ma sie sklejac (D47, R6.8)
@@ -71,7 +76,7 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
             case "output": Audio(c).Output(); break;
             case "volume": Audio(c).Volume(Arg(rest, "volume <cel> <n>").ToLowerInvariant(), Arg(rest[1..], "volume <cel> <n>")); break;
             case "mute": Audio(c).Mute(Arg(rest, "mute <cel>").ToLowerInvariant()); break;
-            case "cooler": new CoolerCommand(platform, paths.CoolerStateFile).Toggle(); break;
+            case "cooler": Cooler().Toggle(); break;
             case "shortcuts": Shortcuts(); break;
             case "diag": Diag(c); break;
             case "plugin-manifest": PluginManifest.Write(Arg(rest, "plugin-manifest <folder>")); break;
@@ -83,8 +88,12 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
     /// <summary>Poziom celu pokretla do OSD (D30); tylko odczyt.</summary>
     public KnobLevel Level(string target) => Audio(ConfigLoader.Load(paths.ConfigFile)).Level(target.ToLowerInvariant());
 
-    /// <summary>Stan ikony przycisku mic / output (D39, D40); tylko odczyt.</summary>
-    public string ButtonState(string action) => Audio(ConfigLoader.Load(paths.ConfigFile)).State(action.ToLowerInvariant());
+    /// <summary>Stan ikony przycisku mic / output (D39, D40) albo cooler (D53); EC tylko przez zadanie "Cooler stan".</summary>
+    public string ButtonState(string action) => action.ToLowerInvariant() == "cooler"
+        ? Cooler().Icon()
+        : Audio(ConfigLoader.Load(paths.ConfigFile)).State(action.ToLowerInvariant());
+
+    private CoolerCommand Cooler() => new(platform, paths.CoolerStateFile);
 
     // Wspolrzedne pogody czytane przy kazdym zapytaniu (zmiana w config.json bez restartu, D15)
     private (double, double) Location()

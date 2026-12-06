@@ -78,22 +78,27 @@ public sealed class Gestures
     }
 }
 
-/// <summary>Ikony stanu mic / output (D39-D42): widoczne konteksty, odczyt tylko po zmianie, obraz tylko przy nowym stanie. Tylko watek STA.</summary>
-/// <param name="read">"mic" / "output" -> nazwa stanu (App.ButtonState).</param>
+/// <summary>Ikony stanu mic / output / cooler (D39-D42, D53): widoczne konteksty, odczyt tylko po zmianie, obraz tylko przy nowym stanie. Tylko watek STA.</summary>
+/// <param name="read">"mic" / "output" / "cooler" -> nazwa stanu (App.ButtonState).</param>
 public sealed class StateIcons(Func<string, string> read, FileLog log)
 {
     public static IReadOnlyList<string> States { get; } =
-        ["mic-on", "mic-off", "mic-brak", "output-sluchawki", "output-glosniki", "output-bez-arctis", "output-inne"];
+        ["mic-on", "mic-off", "mic-brak", "output-sluchawki", "output-glosniki", "output-bez-arctis", "output-inne",
+         "cooler-on", "cooler-off", "cooler-brak"];
+
+    private static readonly string[] AudioActions = ["mic", "output"];
 
     private static readonly ConcurrentDictionary<string, string> Images = new();
 
     private readonly Dictionary<string, string> visible = [];   // kontekst -> "mic" / "output"
     private readonly Dictionary<string, string> sent = [];      // kontekst -> wyslany stan
-    private readonly Dictionary<string, string> current = [];   // "mic" / "output" -> ostatnio odczytany stan
-    private bool dirty = true;
+    private readonly Dictionary<string, string> current = [];   // akcja -> ostatnio odczytany stan
+    // akcje do odczytu przy Tick; osobno, bo odczyt cooler moze uruchomic pomocnika (D53)
+    private readonly HashSet<string> dirty = [];
 
-    /// <summary>Czy akcja ma ikone stanu (local.ss552.mic, local.ss552.output).</summary>
-    public static bool Handles(string? action) => action is PluginActions.Prefix + "mic" or PluginActions.Prefix + "output";
+    /// <summary>Czy akcja ma ikone stanu (local.ss552.mic, local.ss552.output, local.ss552.cooler).</summary>
+    public static bool Handles(string? action) =>
+        action is PluginActions.Prefix + "mic" or PluginActions.Prefix + "output" or PluginActions.Prefix + "cooler";
 
     /// <summary>PNG stanu z zasobow jako data:image/png;base64.</summary>
     public static string Image(string state) => Images.GetOrAdd(state, s =>
@@ -109,9 +114,10 @@ public sealed class StateIcons(Func<string, string> read, FileLog log)
     public void Appear(string action, string context)
     {
         if (!Handles(action)) return;
-        visible[context] = action[PluginActions.Prefix.Length..];
+        var name = action[PluginActions.Prefix.Length..];
+        visible[context] = name;
         sent.Remove(context); // host pokazuje obraz z profilu - wyslac od nowa
-        dirty = true;         // swiezy odczyt na wypadek zgubionego zdarzenia
+        dirty.Add(name);      // swiezy odczyt na wypadek zgubionego zdarzenia
     }
 
     public void Disappear(string context)
@@ -120,20 +126,19 @@ public sealed class StateIcons(Func<string, string> read, FileLog log)
         sent.Remove(context);
     }
 
-    /// <summary>Stan mogl sie zmienic (powiadomienie, komenda mic / output) - nowy odczyt przy Tick.</summary>
-    public void Changed() => dirty = true;
+    /// <summary>Stan audio mogl sie zmienic (powiadomienie, komenda mic / output) - nowy odczyt mic / output przy Tick.</summary>
+    public void Changed() => dirty.UnionWith(AudioActions);
 
     /// <summary>Stan jednej akcji mogl sie zmienic (komenda cooler, D53).</summary>
-    public void Changed(string action) => throw new NotImplementedException();
+    public void Changed(string action) => dirty.Add(action);
 
     /// <summary>Obrazy do wyslania teraz (odczyt tylko, gdy cos sie zmienilo).</summary>
     public IReadOnlyList<StripImage> Tick()
     {
         if (visible.Count == 0) return [];
-        if (dirty)
+        if (dirty.Count > 0)
         {
-            dirty = false;
-            foreach (var action in visible.Values.Distinct())
+            foreach (var action in visible.Values.Distinct().Where(dirty.Contains).ToList())
             {
                 try
                 {
@@ -143,6 +148,7 @@ public sealed class StateIcons(Func<string, string> read, FileLog log)
                 }
                 catch (Exception ex) { log.Warn($"ikona stanu {action}: {ex.Message}"); }
             }
+            dirty.Clear();
         }
         var images = new List<StripImage>();
         foreach (var (context, action) in visible)

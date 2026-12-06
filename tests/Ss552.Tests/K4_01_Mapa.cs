@@ -26,7 +26,7 @@ public sealed class K4_01_Mapa : IDisposable
     }
 
     [Theory]
-    [InlineData("gry", "3,2")]    // Gry 4 - czesc 7
+    // Gry 4 = cooler od czesci 7 (SPEC 7.8) - juz nie puste
     [InlineData("gry", "4,2")]    // Gry 5 - czesc 9
     [InlineData("system", "2,1")] // System 8 - czesc 8
     [InlineData("nauka", "4,2")]  // Nauka 5-8 - odlozone
