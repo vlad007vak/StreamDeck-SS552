@@ -17,7 +17,7 @@ function Write-Log([string]$tekst) {
     Add-Content -Path $Log -Value $linia -Encoding UTF8
 }
 
-function Format-Hex([byte[]]$b, [int]$ile = 32) {
+function Format-Bajty([byte[]]$b, [int]$ile = 32) {
     if (-not $b) { return '(brak)' }
     ($b | Select-Object -First $ile | ForEach-Object { '{0:X2}' -f $_ }) -join ' '
 }
@@ -39,8 +39,8 @@ if (-not $admin) { throw 'Uruchom jako administrator.' }
 
 $script:acpi = Get-CimInstance -Namespace root/WMI -ClassName MSI_ACPI | Select-Object -First 1
 Write-Log "=== Start: $Sekundy s, co $OdstepMs ms, instancja $($acpi.InstanceName)"
-Write-Log ('Get_WMI  : ' + (Format-Hex (Get-Msi 'Get_WMI' $null) 4))
-Write-Log ('Get_EC   : ' + (Format-Hex (Get-Msi 'Get_EC' $null)))
+Write-Log ('Get_WMI  : ' + (Format-Bajty (Get-Msi 'Get_WMI' $null) 4))
+Write-Log ('Get_EC   : ' + (Format-Bajty (Get-Msi 'Get_EC' $null)))
 
 $poprzedni = $null
 $nastepnyOdczyt = Get-Date
@@ -48,14 +48,14 @@ $koniec = (Get-Date).AddSeconds($Sekundy)
 while ((Get-Date) -lt $koniec) {
     try {
         $b = Get-Msi 'Get_Data' 0x98
-        $stan = 'bajt[1]=0x{0:X2} bit7={1} | {2}' -f $b[1], (($b[1] -shr 7) -band 1), (Format-Hex $b)
+        $stan = 'bajt[1]=0x{0:X2} bit7={1} | {2}' -f $b[1], (($b[1] -shr 7) -band 1), (Format-Bajty $b)
     } catch {
         $stan = 'BLAD: ' + $_.Exception.Message
     }
     if ($stan -ne $poprzedni) { Write-Log "Get_Data(0x98): $stan"; $poprzedni = $stan }
     if ((Get-Date) -ge $nastepnyOdczyt) {
         foreach ($m in 'Get_Fan', 'Get_Temperature') {
-            try { Write-Log ('{0,-15}: {1}' -f $m, (Format-Hex (Get-Msi $m 0))) } catch { Write-Log "$m BLAD: $($_.Exception.Message)" }
+            try { Write-Log ('{0,-15}: {1}' -f $m, (Format-Bajty (Get-Msi $m 0))) } catch { Write-Log "$m BLAD: $($_.Exception.Message)" }
         }
         $nastepnyOdczyt = (Get-Date).AddSeconds(10)
     }
