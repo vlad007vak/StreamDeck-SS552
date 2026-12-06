@@ -20,7 +20,8 @@ $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
 if (-not $edge) { throw 'Nie znaleziono msedge.exe' }
 
 $akcenty  = @{ glowna = '#8B5CF6'; gry = '#22C55E'; system = '#3B82F6'; nauka = '#F59E0B'; kod = '#06B6D4'
-              zielony = '#22C55E'; czerwony = '#EF4444'; szary = '#6B7280' }   # stany (czesc 6, D39)
+              zielony = '#22C55E'; czerwony = '#EF4444'; szary = '#6B7280'   # stany (czesc 6, D39)
+              'gry-ciemny' = '#2F6B45' }   # cooler-off (czesc 7, D56, wybor Wlada)
 $rozmiary = @{ K = @(126, 126); P = @(176, 112) }   # K = przycisk, P = pasek nad pokrętłem
 $opisy    = @{ A = 'A - grafit, glif w kolorze strony'; B = 'B - kafel w kolorze strony, bialy glif' }
 

@@ -56,3 +56,6 @@ output-sluchawki;glowna;fluent/headphones_24_filled;K;
 output-glosniki;glowna;fluent/speaker_2_24_filled;K;
 output-bez-arctis;glowna;fluent/speaker_2_24_filled;K;odznaka:fluent/headphones_24_filled
 output-inne;szary;fluent/speaker_2_24_filled;K;
+cooler-on;gry;fluent/weather_snowflake_24_filled;K;
+cooler-off;gry-ciemny;fluent/weather_snowflake_24_filled;K;
+cooler-brak;szary;fluent/weather_snowflake_24_filled;K;skos
