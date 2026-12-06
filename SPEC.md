@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. **Część 6 (`feature/gesty`):** zwiad E6.0 ✅, UKLAD Główna 5–7 zmieniony, **SPEC części 6 przyjęty** (2026-12-05, „Ok, пиши тесты”); E6.1–E6.3 ✅ (580/580, testy bez zmian), E6.4 ✅ (`deploy.ps1` przy Wladzie, kopie `StreamDock_2026-12-05_091845`, `…_094025`), E6.5 ✅ (flag nie przyjęto). **K6.1–K6.10 zielone (581/581); R6.1–R6.3, R6.5–R6.8 ✅, R6.4 (sen / restart) — Wlad sprawdzi później.** **W `main` (2026-12-05, fast-forward po „Ок, сливай”).** **Część 7 (`feature/cooler`):** zwiad E7.0 ✅ (2026-12-06), SPEC — po pytaniach do Wlada.
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. **Część 6 (`feature/gesty`):** zwiad E6.0 ✅, UKLAD Główna 5–7 zmieniony, **SPEC części 6 przyjęty** (2026-12-05, „Ok, пиши тесты”); E6.1–E6.3 ✅ (580/580, testy bez zmian), E6.4 ✅ (`deploy.ps1` przy Wladzie, kopie `StreamDock_2026-12-05_091845`, `…_094025`), E6.5 ✅ (flag nie przyjęto). **K6.1–K6.10 zielone (581/581); R6.1–R6.3, R6.5–R6.8 ✅, R6.4 (sen / restart) — Wlad sprawdzi później.** **W `main` (2026-12-05, fast-forward po „Ок, сливай”).** **Część 7 (`feature/cooler`):** zwiad E7.0 ✅ (2026-12-06), SPEC części 7 czeka na „ok”.
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -624,7 +624,7 @@ Zmiany starych kryteriów (wymaganie się zmienia — testy poprawiane w E6.2, z
 
 # Część 7 — Cooler Boost (`feature/cooler`)
 
-> Status (2026-12-06): zwiad E7.0 ✅ (przy Wladzie) — bit 7 bajtu EC 0x98 potwierdzony, format zapisu z kodu MSI Center; szczegółowy SPEC części 7 — po pytaniach do Wlada.
+> Status (2026-12-06): zwiad E7.0 ✅ (przy Wladzie) — bit 7 bajtu EC 0x98 potwierdzony, format zapisu z kodu MSI Center; decyzje Wlada — wszystko wg rekomendacji; **SPEC części 7 (§7.1–7.8, D48–D57, K7.1–K7.10, R7.1–R7.6) czeka na „ok” Wlada**.
 
 ## 7.0 Zwiad E7.0 (2026-12-06, przy Wladzie)
 Skrypt `tools/zwiad/Zmierz-CoolerBoost.ps1` (tylko `Get_*`), uruchomiony przez Wlada w terminalu administratora (poza Claude), 180 s, odczyt co 2 s, co 10 s `Get_Fan(0)` i `Get_Temperature(0)`; Cooler Boost w MSI Center 2× wł./wył. Log `tools/zwiad/cooler-boost-odczyt.log` (poza git, `*.log`).
@@ -635,11 +635,69 @@ Skrypt `tools/zwiad/Zmierz-CoolerBoost.ps1` (tylko `Get_*`), uruchomiony przez W
 - **Z5** Kod MSI Center (zrzut IL, tylko odczyt plików: `Base Module\API_NB_Base Module.dll` z 2026-11-11, `MSIWMIACPI2.dll`): `UserScenario.set_IsCoolerBoost` dla WMI ≥ 2 — odczyt `Get_Thermal` (enum 12) z indeksem 3 → bajt `Data[0]`, `SetBit(7, wł./wył.)`, zapis **`Set_Data` (enum 25), pakiet 32 B: `[0] = 0x98`, `[1] = nowy bajt`** (`Header_Length_For_Set_Method = 1`), reszta 0; błąd → „Failed to write data {0} into EC address 0x98”. `WMI_CoolerBoost` czyta bit i synchronizuje rejestr MSI Center (`Component\Base Module\1_Scenario\Fan` = 2 / 0) — MSI Center przewiduje zmianę bitu z zewnątrz (jak klawisz Cooler Boost).
 - **Wniosek:** zapis = `Set_Data([0x98, bajt z odczytu z ustawionym / wyczyszczonym bitem 7])` — tak samo jak MSI Center, w granicach §5.9. Kontrolowany pierwszy zapis — jeszcze nie (po przyjęciu SPEC, przy Wladzie).
 
-## Zarys z 2026-12-02 (do zastąpienia szczegółowym SPEC)
-- **E7.0 zwiad przy Wladzie:** `tools/zwiad/Zmierz-CoolerBoost.ps1` (tylko odczyt, UAC) — w trakcie Cooler Boost wł./wył. w MSI Center → potwierdzić bit 7 w `Get_Data(0x98)`; potem jeden kontrolowany zapis `Set_Data` przy Wladzie.
-- Pomocnik `ss552-cooler.exe` (tylko: stan / wł. / wył.; odczyt → zmiana tylko bitu 7 → zapis → ponowny odczyt) w `C:\Program Files\StreamDeckSS552\`; zadanie Harmonogramu „z najwyższymi uprawnieniami” rejestrowane raz (UAC); plugin uruchamia zadanie bez UAC, stan czyta z `%ProgramData%\StreamDeckSS552\cooler.json`.
-- Zapas (decyzja 4A/C): zwiad nie potwierdzi → przycisk otwiera MSI Center.
-- Zarys K: tylko bit 7, reszta bajtu bez zmian; odczyt nieudany → brak zapisu; format pliku stanu; zadanie nie przyjmuje dowolnych argumentów.
+## 7.1 Cel
+Przycisk Gry 4 włącza / wyłącza Cooler Boost bez UAC i bez MSI Center (1. naciśnięcie — wł., 2. — wył., UKLAD), a ikona pokazuje stan. Zmiana EC — tylko bit 7 bajtu 0x98 (§5.9), przez mały pomocnik z prawami administratora uruchamiany zadaniem Harmonogramu.
+
+## 7.2 Granice
+**Wchodzi:** kontrolowany pierwszy zapis przy Wladzie (E7.1); pomocnik `ss552-cooler.exe` (`toggle` / `stan`); dwa zadania Harmonogramu; instalator z `-Usun`; komenda `cooler` (CLI + akcja pluginu + `.lnk`); ikona stanu Gry 4 (3 stany, podgląd → wybór Wlada); profil Gry 4.
+**Nie wchodzi:** temperatura CPU na pasku (decyzja 2a — wymaga stale działającego procesu admina; dane z Z4 zostają w §7.0); stale działający pomocnik i odpytywanie EC (decyzja 1a); otwieranie MSI Center jako zapas (decyzja 7a); inne bajty / bity EC, prędkość wentylatorów, tryby MSI Center; aktualizacja pomocnika przez `deploy.ps1`.
+
+## 7.3 Decyzje części 7
+Wlad (2026-12-06): wszystko wg rekomendacji — 1a, 2a, 3a, 4a, 5a, 6a, 7a.
+- **D48** EC (z §7.0): odczyt `Get_Data`, pakiet 32 B `[0] = 0x98` → wynik `[0]` = powodzenie (`0x00` = błąd), `[1]` = bajt; zapis `Set_Data`, pakiet 32 B `[0] = 0x98`, `[1]` = nowy bajt, reszta 0 (jak MSI Center, Z5). Nowy bajt = odczytany XOR `0x80` — inne bity nie mogą się zmienić z konstrukcji. Po zapisie zawsze ponowny odczyt i porównanie.
+- **D49** Pomocnik `src/Ss552.Cooler` (`net10.0-windows`, **WinExe**, `System.Management` — D10). Logika w Core (`CoolerHelper`, świat zewnętrzny przez `ICoolerEc` — fałszywka w testach); `Program` pomocnika podaje tylko stałą ścieżkę pliku stanu i prawdziwe `ICoolerEc` (WMI `root\WMI`, `MSI_ACPI`, pierwsza instancja). Jedyne wejście = argument: dokładnie `toggle` albo `stan`; cokolwiek innego → kod 2, zero wywołań EC, plik stanu nietknięty. Nie czyta `config.json`, zmiennych środowiska ani plików użytkownika; nie pisze logu (błąd → pole `blad` w pliku stanu).
+- **D50** Zadania Harmonogramu w folderze `\StreamDeckSS552\`: `Cooler toggle` i `Cooler stan`; akcja = pełna ścieżka `C:\Program Files\StreamDeckSS552\ss552-cooler.exe` + stały argument; konto Wlada, tylko gdy zalogowany (interaktywnie), **najwyższe uprawnienia**; bez wyzwalaczy (tylko na żądanie); `MultipleInstances = IgnoreNew`; limit czasu 1 min.
+- **D51** Plik stanu `%ProgramData%\StreamDeckSS552\cooler.json`, UTF-8 bez BOM: `{"stan": "on" | "off" | "blad", "bajt": "0x86", "czas": "<UTC ISO-8601>", "blad": "<komunikat>"}` (`bajt` — gdy odczytany, `blad` — tylko przy błędzie). Zapis atomowy: plik tymczasowy w tym samym folderze → zamiana. Folder tworzy instalator z ACL: SYSTEM i Administratorzy — pełna kontrola, Użytkownicy — tylko odczyt, bez dziedziczenia (domyślny ACL `ProgramData` pozwala użytkownikom tworzyć pliki → ryzyko podstawienia dowiązania pod zapis z prawami admina).
+- **D52** Komenda `cooler` (wpis w `ShortcutCatalog` → akcja `local.ss552.cooler` i `.lnk`): `schtasks.exe /run /tn "\StreamDeckSS552\Cooler toggle"` w tle (`RunHidden`, limit 5 s), potem czekanie na plik stanu z `czas` ≥ chwila startu komendy (co 100 ms, ≤ 5 s); `on` / `off` → kod 0, `blad` → błąd z komunikatem pomocnika. Ścieżka pliku stanu — `AppPaths.CoolerStateFile` (domyślnie `%ProgramData%\…`, w testach — katalog tymczasowy).
+- **D53** Ikona stanu (rozszerzenie `StateIcons`, zasady D42 bez zmian): akcja `local.ss552.cooler`, stany `cooler-on` / `cooler-off` / `cooler-brak`. Odczyt: plik stanu z `czas` ≤ 5 s temu → stan z pliku bez zadania; starszy / brak → `schtasks /run … Cooler stan` raz i czekanie jak w D52; `blad`, brak zadania, brak / uszkodzony plik, przekroczony czas → `cooler-brak`. Po komendzie `cooler` → `Changed()` (plik świeży → bez drugiego uruchomienia pomocnika). `willAppear` → odczyt (D42: świeży stan po otwarciu strony Gry).
+- **D54** Brak pomocnika (decyzja 7a): `schtasks` ≠ 0 → `[ERR] cooler: brak pomocnika (zadanie \StreamDeckSS552\Cooler toggle)`, kod ≠ 0 → `showAlert` (K3.6), ikona `cooler-brak`. MSI Center nie jest otwierany.
+- **D55** Instalator `tools/cooler/Instaluj-Cooler.ps1` (uruchamia Wlad w terminalu administratora, poza Claude): sprawdza prawa admina; `dotnet publish src/Ss552.Cooler -c Release` do folderu tymczasowego; kopiuje do `C:\Program Files\StreamDeckSS552\`; tworzy `%ProgramData%\StreamDeckSS552\` z ACL D51; rejestruje zadania D50 (`-Force` = podmiana); uruchamia `Cooler stan` i wypisuje plik stanu. `-Usun`: wyrejestrowuje zadania, usuwa oba foldery. `deploy.ps1` pomocnika nie dotyka (nowa wersja pomocnika = ponowny instalator).
+- **D56** Ikony: 3 PNG 126×126 w stylu A, akcent Gier #22C55E (`tools/ikony/ikony.csv` + `Rysuj-Ikony.ps1`), podgląd → wybór Wlada (E7.2); statyczne `cooler.png` w profilu zostaje (widoczne do rejestracji pluginu).
+- **D57** Pierwszy zapis EC (E7.1, decyzja 5a) przed testami i kodem: jednorazowy `tools/zwiad/Przelacz-CoolerBoost.ps1` (Wlad, admin, poza Claude): odczyt → zapis wg D48 (wł.) → odczyt → 30 s obserwacji (`Get_Fan`, MSI Center pokazuje wł.? nie cofa?) → zapis bajtu wyjściowego → odczyt = bajt wyjściowy; przywrócenie także przy błędzie (`finally`); log jak w E7.0. Gdy MSI Center cofa bit albo zapis się nie udaje — stop, wrócić do Wlada z wariantami.
+
+## 7.4 Zadania i kolejność
+- **E7.0** ✅ Zwiad (§7.0).
+- **E7.1** Kontrolowany zapis przy Wladzie (D57) → wynik w §7.0.
+- **E7.2** Ikony stanu: 3 wiersze w `ikony.csv`, podgląd → wybór Wlada → 3 PNG w `assets/ikony/`.
+- **E7.3** Szkielet (zaślepki): `CoolerHelper`, `ICoolerEc`, stan z pliku, komenda `cooler`, `StateIcons` z `cooler`, projekt `src/Ss552.Cooler` w `Ss552.slnx`; testy K7.1–K7.10 (czerwone) + zmiany starych testów wg §7.8.
+- **E7.4** Kod Core + pomocnik → wszystkie zielone (testów nie zmieniać).
+- **E7.5** Instalator (D55) → Wlad instaluje (UAC) → R7.2–R7.3; `deploy.ps1` przy Wladzie (nowy plugin + profil, kopia `StreamDock`) → R7.4–R7.6.
+- **E7.6** Raport ✅/❌, `PROMPT_KONTYNUACJA.md`, LOG, TODO, README; „ok” → fast-forward do `main`.
+
+## 7.5 Kryteria gotowości
+- **K7.1** Argumenty pomocnika: `CoolerHelper.Run` przyjmuje tylko `["toggle"]` i `["stan"]`; brak, inne słowo, inna wielkość liter, więcej argumentów → kod 2, **zero** wywołań `ICoolerEc`, plik stanu nie powstaje / nie zmienia się.
+- **K7.2** `stan`: jeden odczyt `Get_Data` z `[0] = 0x98`; bit 7 = 1 → `on`, 0 → `off`, `bajt` = odczytany bajt; **zero** zapisów; nieudany odczyt (wyjątek, `[0] = 0`, wynik krótszy niż 2 B) → `stan: blad` z komunikatem, kod ≠ 0.
+- **K7.3** `toggle` (wszystkie 256 wartości bajtu): odczyt → dokładnie jeden `Set_Data` z pakietem 32 B `[0x98, b XOR 0x80, 0 × 30]` → ponowny odczyt → plik ze stanem z ponownego odczytu, kod 0; zapisany bajt różni się od odczytanego **tylko bitem 7**. Nieudany pierwszy odczyt → **zero** zapisów, `blad`; nieudany zapis (wyjątek / `[0] = 0`) → `blad`, bez ponowienia; ponowny odczyt ≠ oczekiwany → `blad` z odczytanym bajtem, kod ≠ 0.
+- **K7.4** Plik stanu: format D51 (UTF-8 bez BOM, `czas` w UTC), zapis przez plik tymczasowy w tym samym folderze (po zapisie brak plików tymczasowych); `CoolerState.Read`: brak pliku, pusty, uszkodzony JSON, nieznany `stan` → stan `brak` bez wyjątku.
+- **K7.5** Komenda `cooler` (fałszywa platforma, katalog tymczasowy): `RunHidden("schtasks.exe", "/run /tn \"\StreamDeckSS552\Cooler toggle\"", …)` dokładnie raz; świeży plik `on` / `off` → kod 0; `blad` → kod ≠ 0 i `[ERR] cooler: <komunikat pomocnika>`; `schtasks` ≠ 0 → kod ≠ 0 i `[ERR] cooler: brak pomocnika …`, bez czekania 5 s; brak świeżego pliku w 5 s (stary `czas`) → kod ≠ 0 po ≤ 5 s (fałszywe `Wait`).
+- **K7.6** Ikona Gry 4 (fałszywa Stream Station): `willAppear` `local.ss552.cooler` + świeży plik → obraz stanu bez `schtasks`; stary / brak pliku → `Cooler stan` raz, potem obraz `cooler-on` / `cooler-off`; `blad` / brak zadania → `cooler-brak`; `keyDown` → komenda `cooler` → nowy obraz bez drugiego uruchomienia `Cooler stan`; ten sam stan → bez obrazu (K6.6); błąd komendy → `showAlert` (K3.6); inne przyciski i pokrętła bez obrazów cooler.
+- **K7.7** Manifest i profil: `cooler` w `ShortcutCatalog` (akcja `local.ss552.cooler`, skrót `.lnk`); manifest = `ShortcutCatalog.Entries.Count + 5` (wzór bez zmian); profil: Gry 4 (`3,2`) = `local.ss552.cooler` z `cooler.png` w `Images\` strony; reszta profilu jak w §4.4 / D45.
+- **K7.8** Zasoby: `cooler-on.png`, `cooler-off.png`, `cooler-brak.png` w `assets/ikony/`, 126×126, osadzone w Core; `StateIcons.States` = 7 stanów z części 6 + 3 cooler.
+- **K7.9** Artefakt pomocnika: `ss552-cooler.exe` powstaje z `src/Ss552.Cooler`, jest WinExe (bez konsoli); uruchomiony bez admina z argumentami innymi niż `toggle` / `stan` (brak, `TOGGLE`, `toggle x`, `set`) → kod 2 w < 5 s, bez okna.
+- **K7.10** Niezmienność reszty: wszystkie stare testy zielone (poza zmianami §7.8); CLI bez admina — żadna komenda `ss552` nie wywołuje `MSI_ACPI` ani nie podnosi uprawnień (jedyna droga do EC = `schtasks /run` zadań D50).
+
+## 7.6 Ręczne kontrole
+- **R7.1** (E7.1) Kontrolowany zapis (D57): bit 7 wł. → `Get_Fan` ~76, MSI Center pokazuje wł. i nie cofa przez 30 s; wył. → bajt = wyjściowy.
+- **R7.2** Instalator: pliki w `C:\Program Files\StreamDeckSS552\`; `schtasks /query /tn "\StreamDeckSS552\Cooler toggle" /xml` — argument `toggle`, `HighestAvailable`, `IgnoreNew`, bez wyzwalaczy (to samo dla `stan`); `icacls %ProgramData%\StreamDeckSS552` — Użytkownicy tylko odczyt; plik stanu po `Cooler stan`.
+- **R7.3** Bez UAC: `ss552 cooler` z konta Wlada (bez admina) przełącza Cooler Boost w ≤ ~1 s, bez okna; drugi raz — wyłącza; MSI Center pokazuje to samo.
+- **R7.4** Deck: Gry 4 → wł. / wył., ikona w ≤ ~1 s; zmiana w MSI Center przy zamkniętej stronie → po otwarciu Gier ikona aktualna.
+- **R7.5** `Instaluj-Cooler.ps1 -Usun` → zadania i foldery usunięte; Gry 4 → ⚠ i `cooler-brak`; ponowna instalacja → działa.
+- **R7.6** Po restarcie i po hibernacji (System 4 ×2): zadania działają; ikona = stan EC (Cooler Boost po restarcie zwykle wył.).
+
+## 7.7 Ryzyka części 7
+- MSI Center może cofać bit (scenariusze, timer `CoolerBoost_Timer`) → R7.1 przed kodem; przy problemie — wrócić do Wlada.
+- Metody ACPI nie są bezpieczne wątkowo, MSI Center pyta równolegle → pomocnik robi 3 wywołania na naciśnięcie, bez odpytywania.
+- Zadanie „z najwyższymi uprawnieniami” uruchomi każdy proces Wlada → furtka ograniczona do przełączenia bitu 7 (stałe argumenty, pomocnik w `Program Files`, ACL D51).
+- Wątek STA pluginu czeka na pomocnika do 5 s (toggle, odczyt po otwarciu strony) — inne zdarzenia w tym czasie czekają w kolejce.
+- Aktualizacja BIOS / EC / MSI Center może zmienić adres lub znaczenie bitu → ponowny odczyt po zapisie (D48) wykryje rozjazd; po aktualizacjach — powtórzyć R7.1.
+- Instalacja i R7.x tylko z terminala Wlada (poza Claude): konsola Claude jest w pakiecie MSIX (§6.0), a podnoszenie uprawnień z niej blokuje system uprawnień Claude.
+
+## 7.8 Czego nie zmieniać w części 7 (oprócz §5) i zmiany starych kryteriów
+Nie zmieniać: protokołu, kolejki i gestów (K3.x, K6.1–K6.4), paska i OSD (K5.x), ikon stanu mic / output (K6.5–K6.7), formatu `config.json` (bez nowych kluczy), `StreamDockConfig.ini`, cudzych pluginów, innych bajtów EC.
+Zmiany starych kryteriów (wymaganie się zmienia — testy poprawiane w E7.3, zgłoszone Wladowi):
+- **K4.1** / `ProfileLayoutExpect`: Gry 4 (`3,2`) nie jest już puste — `local.ss552.cooler` (D25: „puste do swojej części”).
+- **K6.10**: lista stanów — 7 z części 6 + 3 cooler (K7.8); 7 PNG z części 6 bez zmian.
+- Liczby wpisów `ShortcutCatalog` / akcji manifestu / skrótów `.lnk` rosną o 1 (testy liczą ze wzoru — bez zmian kodu testów).
 
 ---
 
