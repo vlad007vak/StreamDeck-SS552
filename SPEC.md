@@ -679,7 +679,7 @@ Wlad (2026-12-06): wszystko wg rekomendacji — 1a, 2a, 3a, 4a, 5a, 6a, 7a.
 
 ## 7.6 Ręczne kontrole
 - **R7.1** (E7.1) Kontrolowany zapis (D57): bit 7 wł. → `Get_Fan` ~76, MSI Center pokazuje wł. i nie cofa przez 30 s; wył. → bajt = wyjściowy. **✅ 2026-12-06 (Z6)** — w trybie AI Engine; „MSI Center pokazuje wł.” nie do sprawdzenia w tym trybie (Z5).
-- **R7.2** Instalator: pliki w `C:\Program Files\StreamDeckSS552\`; `schtasks /query /tn "\StreamDeckSS552\Cooler toggle" /xml` — argument `toggle`, `HighestAvailable`, `IgnoreNew`, bez wyzwalaczy (to samo dla `stan`); `icacls %ProgramData%\StreamDeckSS552` — Użytkownicy tylko odczyt; plik stanu po `Cooler stan`.
+- **R7.2** Instalator: pliki w `C:\Program Files\StreamDeckSS552\`; `schtasks /query /tn "\StreamDeckSS552\Cooler toggle" /xml` — argument `toggle`, `HighestAvailable`, `IgnoreNew`, bez wyzwalaczy (to samo dla `stan`); `icacls %ProgramData%\StreamDeckSS552` — Użytkownicy tylko odczyt; plik stanu po `Cooler stan`. **✅ 2026-12-06 20:31** (Wlad, terminal administratora): oba zadania — `HighestAvailable`, `InteractiveToken`, konto Wlada, `IgnoreNew`, `PT1M`, start na baterii, bez wyzwalaczy; ACL folderu: SYSTEM i Administratorzy (F), Użytkownicy (RX), bez dziedziczenia, plik dziedziczy; `Cooler stan` → wynik 0, `{"stan":"off","bajt":"0x06"}` — odczyt EC z C# (WMI) działa.
 - **R7.3** Bez UAC: `ss552 cooler` z konta Wlada (bez admina) przełącza Cooler Boost w ≤ ~1 s, bez okna; drugi raz — wyłącza; MSI Center pokazuje to samo.
 - **R7.4** Deck: Gry 4 → wł. / wył., ikona w ≤ ~1 s; zmiana w MSI Center przy zamkniętej stronie → po otwarciu Gier ikona aktualna.
 - **R7.5** `Instaluj-Cooler.ps1 -Usun` → zadania i foldery usunięte; Gry 4 → ⚠ i `cooler-brak`; ponowna instalacja → działa.
