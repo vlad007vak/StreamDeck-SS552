@@ -40,8 +40,8 @@ Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (
 | 5 | **Pokrętła i pasek**: obrót/naciśnięcie, tryb A (%), tryb B (info), tapy | `feature/pasek` | **tak** | 3 (wynik sondy) |
 | 6 | **Stany i gesty**: ikony stanu (mikrofon, wyjście), sen ×2 / restart przytrzymanie, git pull przytrzymanie | `feature/gesty` | **tak** | 3 |
 | 7 | **Cooler Boost** (WMI, pomocnik + zadanie Harmonogramu) | `feature/cooler` | nie (ikona — tak) | 3 |
-| 8 | **Bateria Arctis** (HeadsetControl 4.3.0) | `feature/bateria` | nie (ikona — tak) | 3 |
-| 9 | **Discord: demonstracja ekranu** (UI Automation) | `feature/discord-ekran` | nie (ikona — tak) | 3 |
+| 8 | **Bateria Arctis + Razer** (HeadsetControl 4.3.0, HID Razer) **i zwijanie aplikacji** (`app-*`, `vs`) | `feature/bateria` | nie (ikona — tak) | 3 |
+| 9 | **Discord: stan deafen (RPC) i demonstracja ekranu** (UI Automation) | `feature/discord-ekran` | nie (ikona — tak) | 3 |
 
 Każda część: szczegółowy SPEC (części 1–4 poniżej; 5–9 — zarys, szczegóły i numery `K` przy starcie części, po wyniku sondy), testy przed kodem, odbiór, raport ✅/❌ po każdym `K`, „ok” Wlada → scalenie do `main`, `PROMPT_KONTYNUACJA.md`. Części 7, 8, 9 są od siebie niezależne (osobne pliki) — można je robić równolegle; domyślnie po kolei (§11.4: mniej konfliktów i limitu).
 
@@ -50,7 +50,7 @@ Każda część: szczegółowy SPEC (części 1–4 poniżej; 5–9 — zarys, s
 | Strona / element | Realizacja | Część |
 |---|---|---|
 | Główna 1 — mute Fifine | `mic`; ikona czerwona/zielona | 2; 6 |
-| Główna 2 — Discord deafen | wbudowany Hotkey **Ctrl+Alt+Shift+F8** (Wlad ustawia w Discordzie) | 4 |
+| Główna 2 — Discord deafen | wbudowany Hotkey **Ctrl+Alt+Shift+F8** (Wlad ustawia w Discordzie); od części 9 — stan na ikonie i przełączanie przez Discord RPC | 4; 9 |
 | Główna 3 — Arctis ↔ GS3 | `output`; ikona urządzenia / „brak Arctis” | 2; 6 |
 | Główna 4, 5 — Claude, Telegram | `app claude`, `app telegram` (Telegram na 5 od 2026-12-05) | 1; 6 |
 | Główna 6, 7 — Spotify play/next | wbudowane Multimedia (na 6, 7 od 2026-12-05) | 4; 6 |
@@ -68,7 +68,7 @@ Każda część: szczegółowy SPEC (części 1–4 poniżej; 5–9 — zarys, s
 | System 4 — hibernacja ×2 (`sleep` → S4, §6.0) / restart przytrzymanie | `sleep`, `restart`; akcja `local.ss552.power` z gestami (D43) | 1; 6 |
 | System 5 — sen (wyłączenie ekranów = Modern Standby, §6.0) | `screens-off` | 1 |
 | System 6, 7, 9 — Pobrane, mikser, Ustawienia | `open pobrane|mikser|ustawienia` | 1 |
-| System 8 — bateria Arctis | plugin + HeadsetControl | 8 |
+| System 8 — bateria: Arctis ↔ Razer Viper V4 Pro (klik = następne urządzenie) | plugin + HeadsetControl + HID Razer | 8 |
 | Nauka 1–4 — semestr, poczta, USOS, Gmail | `open semestr|poczta|usos|gmail` | 1 |
 | Nauka 5–8 | puste („отложено”) | — |
 | Nauka 9 — strona Kod | wbudowany Folder | 4 |
@@ -704,11 +704,16 @@ Zmiany starych kryteriów (wymaganie się zmienia — testy poprawiane w E7.3, z
 
 # Części 8–9 — zarys (szczegóły i numery K przy starcie części)
 
-## Część 8 — Bateria Arctis (`feature/bateria`)
-- HeadsetControl **4.3.0** (instaluje Wlad, oficjalny instalator); `headsetcontrol -b -o json` w tle; odczyt co 5 min i po naciśnięciu.
-- Zarys K: parser JSON (`BATTERY_AVAILABLE`, `BATTERY_CHARGING`, `BATTERY_UNAVAILABLE`, …, `level = -1`), limit czasu procesu, brak programu → stan „нет HeadsetControl”.
+## Część 8 — Bateria (Arctis, Razer) i zwijanie aplikacji (`feature/bateria`)
+> Zmienione 2026-12-06 (odpowiedzi Wlada: bateria 1–7 = a, klawiatura A = b, aplikacje D, E = a; UKLAD zmieniony).
+- **System 8:** klik = następne urządzenie w cyklu **Arctis Nova 7 Gen 2 → Razer Viper V4 Pro → Arctis**, przycisk zostaje na wybranym. Ikona: znak urządzenia + % w kolorze strony; ≤ 20 % — czerwony; ładowanie — błyskawica; urządzenie niedostępne zostaje w cyklu z „—”. Odczyt po naciśnięciu i co 5 min, gdy przycisk widoczny.
+- **Arctis:** HeadsetControl **4.3.0** (instaluje Wlad, oficjalny instalator); `headsetcontrol -b -o json` w tle. Zarys K: parser JSON (`BATTERY_AVAILABLE`, `BATTERY_CHARGING`, `BATTERY_UNAVAILABLE`, …, `level = -1`), limit czasu procesu, brak programu → stan „нет HeadsetControl”.
+- **Razer Viper V4 Pro** (odbiornik USB `VID_1532&PID_00E6`, Synapse nie jest zainstalowany/uruchomiony): odczyt baterii raportem HID feature w protokole Razer (jak OpenRazer; tylko polecenie odczytu, bez zapisu ustawień). Najpierw rozpoznanie E8.0 (tylko odczyt); gdy mysz nie odpowiada — wypada z cyklu (bez zgadywania %).
+- **Klawiatura Aula F75** (odbiornik `VID_3554&PID_FA09`) — **nie wchodzi**: protokół baterii przez odbiornik nigdzie nie opisany, instrukcja podaje tylko diodę (< 30 %).
+- **Zwijanie aplikacji** (`app-*`: claude, telegram, steam, epic, discord, ssms, taskmgr; oraz `vs`): nie działa → uruchom; działa → okno na wierzch (jak dziś); okno procesu już na pierwszym planie → **zminimalizuj do paska zadań** (nie do zasobnika — `WM_CLOSE` zamknąłby Claude/SSMS). Terminal, Claude Code, build/test, VS Code — bez zmian.
 
-## Część 9 — Discord: demonstracja ekranu (`feature/discord-ekran`)
+## Część 9 — Discord: stan deafen i demonstracja ekranu (`feature/discord-ekran`)
+- **Główna 2 (deafen):** ikona stanu wł./wył. i przełączanie przez **Discord RPC** (lokalny IPC `discord-ipc-0`, własna aplikacja Wlada w Developer Portal — tworzy ją Wlad; jednorazowe „Autoryzuj” w Discordzie; `GET_VOICE_SETTINGS` + subskrypcja `VOICE_SETTINGS_UPDATE`, `SET_VOICE_SETTINGS`). Sekret klienta i token — tylko w `config.json` / pliku danych, nigdy w git. RPC jest w „zamkniętej becie” Discorda — jeśli rozpoznanie nie potwierdzi, stop i pytanie do Wlada (zapas: pamiętany stan przy skrócie). Odpowiedzi Wlada 2026-12-06: B, C = a.
 - UI Automation: „rozgrzanie” drzewa; start: „Демонстрация экрана” → zakładka „Экраны” → kafelek XV272U (nazwa kafelka kalibrowana w konfigu, §6) → przycisk startu transmisji; stop: przycisk zatrzymania. Nie w kanale → nic, ikona „нет канала”. Zapas (b): tylko otwarcie okna wyboru.
 - Nazwy elementów w konfigu (szybka poprawka po aktualizacji Discorda).
 - Zarys K: maszyna stanów na fałszywym drzewie UI (brak przycisku → „poza kanałem”; brak zakładki/kafelka → zapas b; limity czasu).
