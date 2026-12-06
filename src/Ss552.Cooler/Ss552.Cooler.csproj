@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- ss552-cooler.exe: pomocnik Cooler Boost (D49), uruchamiany tylko zadaniem Harmonogramu z najwyzszymi uprawnieniami (D50); bez konsoli -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>ss552-cooler</AssemblyName>
+    <RootNamespace>Ss552.Cooler</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ss552.Core\Ss552.Core.csproj" />
+  </ItemGroup>
+
+</Project>

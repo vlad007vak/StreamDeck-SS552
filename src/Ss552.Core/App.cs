@@ -71,6 +71,7 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
             case "output": Audio(c).Output(); break;
             case "volume": Audio(c).Volume(Arg(rest, "volume <cel> <n>").ToLowerInvariant(), Arg(rest[1..], "volume <cel> <n>")); break;
             case "mute": Audio(c).Mute(Arg(rest, "mute <cel>").ToLowerInvariant()); break;
+            case "cooler": new CoolerCommand(platform, paths.CoolerStateFile).Toggle(); break;
             case "shortcuts": Shortcuts(); break;
             case "diag": Diag(c); break;
             case "plugin-manifest": PluginManifest.Write(Arg(rest, "plugin-manifest <folder>")); break;

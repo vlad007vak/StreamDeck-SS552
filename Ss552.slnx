@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Ss552.Core/Ss552.Core.csproj" />
+    <Project Path="src/Ss552.Cooler/Ss552.Cooler.csproj" />
     <Project Path="src/Ss552/Ss552.csproj" />
   </Folder>
   <Folder Name="/tests/">

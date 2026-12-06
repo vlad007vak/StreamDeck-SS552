@@ -182,7 +182,8 @@ internal sealed class TestEnv : IDisposable
     {
         Dir = Path.Combine(Path.GetTempPath(), "ss552-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Dir);
-        Paths = new AppPaths(Path.Combine(Dir, "appdata"));
+        // plik stanu cooler w katalogu testu, nigdy w prawdziwym %ProgramData% (czesc 7)
+        Paths = new AppPaths(Path.Combine(Dir, "appdata")) { CoolerStateFile = Path.Combine(Dir, "programdata", "cooler.json") };
         if (config is not null) WriteConfig(JsonSerializer.Serialize(config));
     }
 

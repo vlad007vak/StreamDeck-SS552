@@ -17,6 +17,8 @@
     <ProjectReference Include="..\..\src\Ss552.Core\Ss552.Core.csproj" />
     <!-- Tylko kolejnosc budowania: K1.10 czyta gotowy ss552.exe -->
     <ProjectReference Include="..\..\src\Ss552\Ss552.csproj" ReferenceOutputAssembly="false" />
+    <!-- Tylko kolejnosc budowania: K7.9 uruchamia gotowy ss552-cooler.exe (tylko zle argumenty) -->
+    <ProjectReference Include="..\..\src\Ss552.Cooler\Ss552.Cooler.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

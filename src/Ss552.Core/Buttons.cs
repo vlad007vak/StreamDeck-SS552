@@ -123,6 +123,9 @@ public sealed class StateIcons(Func<string, string> read, FileLog log)
     /// <summary>Stan mogl sie zmienic (powiadomienie, komenda mic / output) - nowy odczyt przy Tick.</summary>
     public void Changed() => dirty = true;
 
+    /// <summary>Stan jednej akcji mogl sie zmienic (komenda cooler, D53).</summary>
+    public void Changed(string action) => throw new NotImplementedException();
+
     /// <summary>Obrazy do wyslania teraz (odczyt tylko, gdy cos sie zmienilo).</summary>
     public IReadOnlyList<StripImage> Tick()
     {

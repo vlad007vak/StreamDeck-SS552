@@ -12,9 +12,10 @@ public sealed class K6_10_Zasoby : IDisposable
     public void Dispose() => f.Dispose();
 
     [Fact]
-    public void ListaStanow_SiedemNazw()
+    public void ListaStanow_SiedemNazwNaPoczatku()
     {
-        Assert.Equal(Stany, StateIcons.States);
+        // czesc 7 dopisuje 3 stany cooler na koncu (SPEC 7.8, K7.8)
+        Assert.Equal(Stany, StateIcons.States.Take(7));
     }
 
     [Fact]

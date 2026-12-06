@@ -175,7 +175,8 @@ internal static class ProfileLayoutExpect
         },
         ["gry"] = new()
         {
-            ["0,2"] = P + "app-steam", ["1,2"] = P + "app-epic", ["2,2"] = P + "app-discord",
+            // Gry 4 = Cooler Boost (czesc 7, SPEC 7.8: D25 "puste do swojej czesci")
+            ["0,2"] = P + "app-steam", ["1,2"] = P + "app-epic", ["2,2"] = P + "app-discord", ["3,2"] = P + "cooler",
             ["0,1"] = P + "open-cs2", ["1,1"] = P + "open-fortnite", ["2,1"] = Hotkey, ["3,1"] = Hotkey, ["4,1"] = Back,
         },
         ["system"] = new()

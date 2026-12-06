@@ -8,6 +8,12 @@ public sealed record AppPaths(string Directory)
     public string ShortcutsDir => Path.Combine(Directory, "skroty");
     public string DiagFile => Path.Combine(Directory, "diag.txt");
 
+    /// <summary>Plik stanu pomocnika Cooler Boost (D51, D52); w testach - katalog tymczasowy.</summary>
+    public string CoolerStateFile { get; init; } = DefaultCoolerStateFile;
+
+    public static string DefaultCoolerStateFile =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "StreamDeckSS552", "cooler.json");
+
     // SS552_DATA: tylko test artefaktu (K3.10), zeby exe nie pisal do prawdziwego logu
     public static AppPaths Default => new(Environment.GetEnvironmentVariable("SS552_DATA") is { Length: > 0 } dir
         ? dir
