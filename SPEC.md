@@ -3,7 +3,7 @@
 > Źródło decyzji: `C:\Claude\02_Projekty\StreamDeck-SS552\UKLAD.md` (zmiany tylko po „да” Wlada).
 > Zwiad: `C:\Claude\02_Projekty\StreamDeck-SS552\2026-12-02_zwiad.md` + uzupełnienie w §7.
 > Tryb: schemat dużych projektów (CLAUDE.md §11): SPEC → testy przed kodem → kod → odbiór → „ok” → scalenie do `main`.
-> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. **Część 6 (`feature/gesty`):** zwiad E6.0 ✅, UKLAD Główna 5–7 zmieniony, **SPEC części 6 przyjęty** (2026-12-05, „Ok, пиши тесты”); E6.1–E6.3 ✅ (580/580, testy bez zmian), E6.4 ✅ (`deploy.ps1` przy Wladzie, kopie `StreamDock_2026-12-05_091845`, `…_094025`), E6.5 ✅ (flag nie przyjęto). **K6.1–K6.10 zielone (581/581); R6.1–R6.3, R6.5–R6.8 ✅, R6.4 (sen / restart) — Wlad sprawdzi później.** **W `main` (2026-12-05, fast-forward po „Ок, сливай”).** **Część 7 (`feature/cooler`):** zwiad E7.0 ✅ (2026-12-06), SPEC części 7 czeka na „ok”.
+> Status: części 1–2 w `main` (2026-12-02). **Część 3 w `main` (2026-12-04):** K3.1–K3.10 zielone (302/302), plugin wdrożony, R3.1–R3.5 ✅. **Część 4 w `main` (2026-12-05):** K4.1–K4.10 zielone (367/367), profil SS-552 wdrożony `deploy.ps1`, R4.1–R4.6 ✅. **Część 5 w `main` (2026-12-05):** decyzja Wlada (a) — UKLAD zmieniony; K5.1–K5.10 zielone (500/500), pasek wdrożony `deploy.ps1`, R5.1–R5.5 ✅. **Część 6 (`feature/gesty`):** zwiad E6.0 ✅, UKLAD Główna 5–7 zmieniony, **SPEC części 6 przyjęty** (2026-12-05, „Ok, пиши тесты”); E6.1–E6.3 ✅ (580/580, testy bez zmian), E6.4 ✅ (`deploy.ps1` przy Wladzie, kopie `StreamDock_2026-12-05_091845`, `…_094025`), E6.5 ✅ (flag nie przyjęto). **K6.1–K6.10 zielone (581/581); R6.1–R6.3, R6.5–R6.8 ✅, R6.4 (sen / restart) — Wlad sprawdzi później.** **W `main` (2026-12-05, fast-forward po „Ок, сливай”).** **Część 7 (`feature/cooler`):** zwiad E7.0 ✅, SPEC przyjęty, E7.1 (pierwszy zapis EC) ✅ (2026-12-06).
 
 ## 0. Cel
 Jedno narzędzie C# (`ss552.exe`) na wszystkie „mądre” akcje stream decka (dźwięk, okna, projekty, system, Cooler Boost, bateria słuchawek, demonstracja ekranu w Discordzie) + plugin Stream Station (ten sam exe) dla ikon ze stanem, pokręteł z % i paska dotykowego + skonfigurowany profil SS-552 zgodny z `UKLAD.md`.
@@ -624,7 +624,7 @@ Zmiany starych kryteriów (wymaganie się zmienia — testy poprawiane w E6.2, z
 
 # Część 7 — Cooler Boost (`feature/cooler`)
 
-> Status (2026-12-06): zwiad E7.0 ✅ (przy Wladzie) — bit 7 bajtu EC 0x98 potwierdzony, format zapisu z kodu MSI Center; decyzje Wlada — wszystko wg rekomendacji; **SPEC części 7 (§7.1–7.8, D48–D57, K7.1–K7.10, R7.1–R7.6) czeka na „ok” Wlada**.
+> Status (2026-12-06): zwiad E7.0 ✅ (przy Wladzie) — bit 7 bajtu EC 0x98 potwierdzony, format zapisu z kodu MSI Center; decyzje Wlada — wszystko wg rekomendacji; **SPEC części 7 (§7.1–7.8, D48–D57, K7.1–K7.10, R7.1–R7.6) przyjęty** (2026-12-06, „Ok, делай E7.1”); E7.1 ✅ (Z6).
 
 ## 7.0 Zwiad E7.0 (2026-12-06, przy Wladzie)
 Skrypt `tools/zwiad/Zmierz-CoolerBoost.ps1` (tylko `Get_*`), uruchomiony przez Wlada w terminalu administratora (poza Claude), 180 s, odczyt co 2 s, co 10 s `Get_Fan(0)` i `Get_Temperature(0)`; Cooler Boost w MSI Center 2× wł./wył. Log `tools/zwiad/cooler-boost-odczyt.log` (poza git, `*.log`).
@@ -633,7 +633,8 @@ Skrypt `tools/zwiad/Zmierz-CoolerBoost.ps1` (tylko `Get_*`), uruchomiony przez W
 - **Z3** `Get_Fan(0)`: `[1..2]` (big-endian) 173–205 bez CB, **76 przy CB** — odwrotność obrotów (mniej = szybciej); potwierdza, że wentylatory naprawdę przyspieszają. Wzór na RPM niepotwierdzony.
 - **Z4** `Get_Temperature(0)`: `[1]` 86 → 50–58 (skok przy starcie skryptu), `[2]` 51 → 44 (spada przy CB). Prawdopodobnie `[1]` = CPU, `[2]` = GPU (°C) — **niepotwierdzone** (porównanie z NVML możliwe dopiero z uprawnieniami admina). EC podaje temperaturę CPU, ale tylko przez `MSI_ACPI` (admin).
 - **Z5** Kod MSI Center (zrzut IL, tylko odczyt plików: `Base Module\API_NB_Base Module.dll` z 2026-11-11, `MSIWMIACPI2.dll`): `UserScenario.set_IsCoolerBoost` dla WMI ≥ 2 — odczyt `Get_Thermal` (enum 12) z indeksem 3 → bajt `Data[0]`, `SetBit(7, wł./wył.)`, zapis **`Set_Data` (enum 25), pakiet 32 B: `[0] = 0x98`, `[1] = nowy bajt`** (`Header_Length_For_Set_Method = 1`), reszta 0; błąd → „Failed to write data {0} into EC address 0x98”. `WMI_CoolerBoost` czyta bit i synchronizuje rejestr MSI Center (`Component\Base Module\1_Scenario\Fan` = 2 / 0) — MSI Center przewiduje zmianę bitu z zewnątrz (jak klawisz Cooler Boost).
-- **Wniosek:** zapis = `Set_Data([0x98, bajt z odczytu z ustawionym / wyczyszczonym bitem 7])` — tak samo jak MSI Center, w granicach §5.9. Kontrolowany pierwszy zapis — jeszcze nie (po przyjęciu SPEC, przy Wladzie).
+- **Z6 (E7.1, 2026-12-06 19:58, przy Wladzie, MSI Center w trybie MSI AI Engine)** `tools/zwiad/Przelacz-CoolerBoost.ps1`: `Set_Data([0x98, 0x86])` → `01` (powodzenie), odczyt `0x86`; `Get_Fan` = 76 już po 2 s i przez całe 32 s; **nikt nie cofnął bitu** (AI Engine też nie); `Set_Data([0x98, 0x06])` → `01`, końcowy bajt = wyjściowy `0x06`. Przełącznika w MSI Center nie oglądano: w trybie AI MSI Center nie czyta bitu (Z5: `WMI_CoolerBoost` kończy się dla `Intelligent` = 1 / 2), a pokazuje go tylko w scenariuszu „Ekstremalna wydajność”. Log `tools/zwiad/cooler-boost-zapis.log`.
+- **Wniosek:** zapis = `Set_Data([0x98, bajt z odczytu z ustawionym / wyczyszczonym bitem 7])` — tak samo jak MSI Center, w granicach §5.9. Kontrolowany pierwszy zapis — ✅ Z6.
 
 ## 7.1 Cel
 Przycisk Gry 4 włącza / wyłącza Cooler Boost bez UAC i bez MSI Center (1. naciśnięcie — wł., 2. — wył., UKLAD), a ikona pokazuje stan. Zmiana EC — tylko bit 7 bajtu 0x98 (§5.9), przez mały pomocnik z prawami administratora uruchamiany zadaniem Harmonogramu.
@@ -657,7 +658,7 @@ Wlad (2026-12-06): wszystko wg rekomendacji — 1a, 2a, 3a, 4a, 5a, 6a, 7a.
 
 ## 7.4 Zadania i kolejność
 - **E7.0** ✅ Zwiad (§7.0).
-- **E7.1** Kontrolowany zapis przy Wladzie (D57) → wynik w §7.0.
+- **E7.1** ✅ Kontrolowany zapis przy Wladzie (D57) → wynik w §7.0 (Z6).
 - **E7.2** Ikony stanu: 3 wiersze w `ikony.csv`, podgląd → wybór Wlada → 3 PNG w `assets/ikony/`.
 - **E7.3** Szkielet (zaślepki): `CoolerHelper`, `ICoolerEc`, stan z pliku, komenda `cooler`, `StateIcons` z `cooler`, projekt `src/Ss552.Cooler` w `Ss552.slnx`; testy K7.1–K7.10 (czerwone) + zmiany starych testów wg §7.8.
 - **E7.4** Kod Core + pomocnik → wszystkie zielone (testów nie zmieniać).
@@ -677,7 +678,7 @@ Wlad (2026-12-06): wszystko wg rekomendacji — 1a, 2a, 3a, 4a, 5a, 6a, 7a.
 - **K7.10** Niezmienność reszty: wszystkie stare testy zielone (poza zmianami §7.8); CLI bez admina — żadna komenda `ss552` nie wywołuje `MSI_ACPI` ani nie podnosi uprawnień (jedyna droga do EC = `schtasks /run` zadań D50).
 
 ## 7.6 Ręczne kontrole
-- **R7.1** (E7.1) Kontrolowany zapis (D57): bit 7 wł. → `Get_Fan` ~76, MSI Center pokazuje wł. i nie cofa przez 30 s; wył. → bajt = wyjściowy.
+- **R7.1** (E7.1) Kontrolowany zapis (D57): bit 7 wł. → `Get_Fan` ~76, MSI Center pokazuje wł. i nie cofa przez 30 s; wył. → bajt = wyjściowy. **✅ 2026-12-06 (Z6)** — w trybie AI Engine; „MSI Center pokazuje wł.” nie do sprawdzenia w tym trybie (Z5).
 - **R7.2** Instalator: pliki w `C:\Program Files\StreamDeckSS552\`; `schtasks /query /tn "\StreamDeckSS552\Cooler toggle" /xml` — argument `toggle`, `HighestAvailable`, `IgnoreNew`, bez wyzwalaczy (to samo dla `stan`); `icacls %ProgramData%\StreamDeckSS552` — Użytkownicy tylko odczyt; plik stanu po `Cooler stan`.
 - **R7.3** Bez UAC: `ss552 cooler` z konta Wlada (bez admina) przełącza Cooler Boost w ≤ ~1 s, bez okna; drugi raz — wyłącza; MSI Center pokazuje to samo.
 - **R7.4** Deck: Gry 4 → wł. / wył., ikona w ≤ ~1 s; zmiana w MSI Center przy zamkniętej stronie → po otwarciu Gier ikona aktualna.
