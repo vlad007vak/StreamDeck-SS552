@@ -9,10 +9,15 @@ internal sealed class FakePlatform : IPlatform
     public List<StartSpec> Starts { get; } = [];
     public List<WindowInfo> Windows { get; } = [];
     public List<WindowInfo> Activated { get; } = [];
+    public List<WindowInfo> Minimized { get; } = [];
+    public List<(string Match, byte[] Request, TimeSpan Wait)> HidRequests { get; } = [];
+    /// <summary>Odpowiedz HID (czesc 8): (match, zadanie) -> odpowiedz albo null; domyslnie brak urzadzenia.</summary>
+    public Func<string, byte[], byte[]?> HidHandler { get; set; } = (_, _) => null;
     public List<string> Opened { get; } = [];
     public List<ShortcutSpec> Shortcuts { get; } = [];
     public List<TimeSpan> Waits { get; } = [];
     public List<(string File, string Arguments, string? WorkingDirectory)> Hidden { get; } = [];
+    public List<TimeSpan> HiddenTimeouts { get; } = [];
     public List<ProcInfo> Processes { get; } = [];
     public int ForegroundPid { get; set; }
     public Exception? StartThrows { get; set; }
@@ -29,6 +34,7 @@ internal sealed class FakePlatform : IPlatform
     {
         Calls.Add($"RunHidden:{file} {arguments}");
         Hidden.Add((file, arguments, workingDirectory));
+        HiddenTimeouts.Add(timeout);
         return RunHiddenHandler(file, arguments);
     }
 
@@ -40,6 +46,19 @@ internal sealed class FakePlatform : IPlatform
     {
         Calls.Add($"Activate:{window.Title}");
         Activated.Add(window);
+    }
+
+    public void Minimize(WindowInfo window)
+    {
+        Calls.Add($"Minimize:{window.Title}");
+        Minimized.Add(window);
+    }
+
+    public byte[]? HidFeature(string match, byte[] request, TimeSpan wait)
+    {
+        Calls.Add($"Hid:{match} {request[7]:X2}/{request[8]:X2}");
+        HidRequests.Add((match, (byte[])request.Clone(), wait));
+        return HidHandler(match, request);
     }
 
     public void ShellOpen(string target)

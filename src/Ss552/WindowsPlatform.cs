@@ -123,6 +123,10 @@ internal sealed class WindowsPlatform : IPlatform
         }
     }
 
+    public void Minimize(WindowInfo window) => throw new NotImplementedException();
+
+    public byte[]? HidFeature(string match, byte[] request, TimeSpan wait) => throw new NotImplementedException();
+
     public void ShellOpen(string target)
     {
         AllowForeground();

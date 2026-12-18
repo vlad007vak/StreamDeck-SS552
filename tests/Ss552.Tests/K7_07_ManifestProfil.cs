@@ -37,7 +37,7 @@ public sealed class K7_07_ManifestProfil : IDisposable
         var akcje = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, PluginManifest.FileName))).RootElement
             .GetProperty("Actions").EnumerateArray().ToList();
 
-        Assert.Equal(ShortcutCatalog.Entries.Count + 5, akcje.Count);
+        Assert.Equal(ShortcutCatalog.Entries.Count + 6, akcje.Count); // + bateria (czesc 8)
         var cooler = Assert.Single(akcje, a => a.GetProperty("UUID").GetString() == Cooler);
         Assert.Equal(["Keypad"], cooler.GetProperty("Controllers").EnumerateArray().Select(c => c.GetString()));
     }

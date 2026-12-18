@@ -62,6 +62,7 @@ public static class PluginActions
     public const string Prefix = "local.ss552.";
     /// <summary>System 4: x2 sen, 2 s restart (D44) - nie komenda CLI, tylko gest.</summary>
     public const string Power = Prefix + "power";
+    public const string Battery = Prefix + "bateria";
     private const string KnobPrefix = Prefix + "knob-";
 
     public static IReadOnlyList<string> KnobTargets { get; } = ["master", "spotify", "discord", "foreground"];
@@ -93,7 +94,7 @@ public static class PluginActions
 /// <param name="watch">Powiadomienia Core Audio (IAudio.Watch, D41); null = bez.</param>
 /// <param name="time">Zegar czasow odbioru zdarzen (gesty, D43); null = systemowy.</param>
 public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? strip = null, Func<string, KnobLevel>? level = null,
-    StateIcons? icons = null, Func<Action, IDisposable>? watch = null, TimeProvider? time = null)
+    StateIcons? icons = null, Func<Action, IDisposable>? watch = null, TimeProvider? time = null, BatteryButton? battery = null)
 {
     private const string AudioEvent = "ss552.audio"; // wewnetrzne: powiadomienie Core Audio (D41)
 

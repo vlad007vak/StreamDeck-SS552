@@ -67,7 +67,7 @@ public sealed class K3_09_Manifest : IDisposable
         var uuid = Akcje(Manifest()).Select(Uuid).ToList();
 
         Assert.Equal(uuid.Count, uuid.Distinct().Count());
-        Assert.Equal(ShortcutCatalog.Entries.Count + 5, uuid.Count); // + power (czesc 6, SPEC 6.8)
+        Assert.Equal(ShortcutCatalog.Entries.Count + 6, uuid.Count); // + power (czesc 6, SPEC 6.8), bateria (czesc 8, SPEC 8.8)
         Assert.All(uuid, u => Assert.Matches(new Regex(@"^local\.ss552\.[a-z0-9-]+$"), u));
     }
 

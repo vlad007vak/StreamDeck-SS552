@@ -10,6 +10,7 @@ public sealed class Ss552Config
     public string VsCode { get; set; } = "";
     public string Terminal { get; set; } = "";
     public string ClaudeCode { get; set; } = "";
+    public string HeadsetControl { get; set; } = "";
     public Dictionary<string, AppEntry> Apps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> Links { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public AudioConfig Audio { get; set; } = new();

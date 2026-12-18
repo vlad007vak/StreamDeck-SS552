@@ -26,9 +26,8 @@ public sealed class K4_01_Mapa : IDisposable
     }
 
     [Theory]
-    // Gry 4 = cooler od czesci 7 (SPEC 7.8) - juz nie puste
+    // Gry 4 = cooler od czesci 7 (SPEC 7.8), System 8 = bateria od czesci 8 (SPEC 8.8) - juz nie puste
     [InlineData("gry", "4,2")]    // Gry 5 - czesc 9
-    [InlineData("system", "2,1")] // System 8 - czesc 8
     [InlineData("nauka", "4,2")]  // Nauka 5-8 - odlozone
     [InlineData("nauka", "0,1")]
     [InlineData("nauka", "1,1")]

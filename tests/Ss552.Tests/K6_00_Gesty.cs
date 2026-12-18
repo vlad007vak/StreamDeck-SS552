@@ -43,6 +43,8 @@ internal sealed class StanRun : IAsyncDisposable
     public FakeAudio Audio { get; } = new();
     public ConcurrentDictionary<string, string> State { get; } = new() { ["mic"] = "mic-on", ["output"] = "output-glosniki" };
     public Func<string[], int> Handler { get; set; } = _ => App.Ok;
+    /// <summary>Odczyt baterii (czesc 8); null = PluginHost bez przycisku baterii.</summary>
+    public Func<BatteryDevice, BatteryReading>? BatteryRead { get; set; }
     public string Dir { get; } = Path.Combine(Path.GetTempPath(), "ss552-stan-" + Guid.NewGuid().ToString("N"));
     public FileLog Log { get; }
     public Task<int> Result { get; private set; } = Task.FromResult(-1);
@@ -72,7 +74,8 @@ internal sealed class StanRun : IAsyncDisposable
         {
             run.calls.Enqueue(args);
             return run.Handler(args);
-        }, run.Log, icons: icons, watch: run.Audio.Watch);
+        }, run.Log, icons: icons, watch: run.Audio.Watch,
+            battery: run.BatteryRead is { } read ? new BatteryButton(read, TimeProvider.System, run.Log) : null);
         run.Result = host.RunAsync(new PluginArgs(run.Server.Port, "TOKEN", "registerPlugin", null));
         await run.Server.AcceptAsync(Timeout);
         run.Server.Next(Timeout); // rejestracja

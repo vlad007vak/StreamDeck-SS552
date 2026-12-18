@@ -12,6 +12,11 @@ public interface IPlatform
     // Okna
     IReadOnlyList<WindowInfo> GetVisibleWindows();
     void Activate(WindowInfo window);
+    void Minimize(WindowInfo window);
+
+    // HID (czesc 8, D63): raport feature do pierwszego obecnego interfejsu, ktorego sciezka zawiera match;
+    // null = brak takiego interfejsu z raportem feature dlugosci request
+    byte[]? HidFeature(string match, byte[] request, TimeSpan wait);
 
     // Powloka i system
     void ShellOpen(string target);

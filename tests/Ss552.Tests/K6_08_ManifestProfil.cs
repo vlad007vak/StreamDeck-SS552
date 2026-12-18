@@ -25,7 +25,7 @@ public sealed class K6_08_ManifestProfil : IDisposable
         var akcje = Akcje();
         var uuid = akcje.Select(a => a.GetProperty("UUID").GetString()).ToList();
 
-        Assert.Equal(ShortcutCatalog.Entries.Count + 5, uuid.Count);
+        Assert.Equal(ShortcutCatalog.Entries.Count + 6, uuid.Count); // + bateria (czesc 8)
         Assert.Equal(uuid.Count, uuid.Distinct().Count());
         var power = Assert.Single(akcje, a => a.GetProperty("UUID").GetString() == Power);
         Assert.Equal(["Keypad"], power.GetProperty("Controllers").EnumerateArray().Select(c => c.GetString()));

@@ -182,7 +182,7 @@ internal static class ProfileLayoutExpect
         ["system"] = new()
         {
             ["0,2"] = P + "lock", ["1,2"] = P + "app-taskmgr", ["2,2"] = P + "desktop", ["3,2"] = P + "power", ["4,2"] = P + "screens-off",
-            ["0,1"] = P + "open-pobrane", ["1,1"] = P + "open-mikser", ["3,1"] = P + "open-ustawienia", ["4,1"] = Back,
+            ["0,1"] = P + "open-pobrane", ["1,1"] = P + "open-mikser", ["2,1"] = P + "bateria", ["3,1"] = P + "open-ustawienia", ["4,1"] = Back,
         },
         ["nauka"] = new()
         {
