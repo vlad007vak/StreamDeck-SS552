@@ -153,7 +153,7 @@ public static class StripSvg
         + $"""<radialGradient id="glow"><stop offset="0" stop-color="{Accent}" stop-opacity="0.45"/><stop offset="1" stop-color="{Accent}" stop-opacity="0"/></radialGradient></defs>"""
         + $"""<rect width="{Width}" height="{Height}" fill="url(#bg)"/>""" + body + "</svg>";
 
-    private static string Text(int x, int y, string text, int size, string color, string anchor = "start") =>
+    internal static string Text(int x, int y, string text, int size, string color, string anchor = "start") =>
         $"""<text x="{x}" y="{y}" font-family="Arial" font-size="{size}" font-weight="bold" fill="{color}" text-anchor="{anchor}">{SecurityElement.Escape(text)}</text>""";
 
     private static string Bar(int percent, string color)
@@ -164,7 +164,7 @@ public static class StripSvg
     }
 
     // Glif z poswiata (gradient - Qt5Svg nie zna filtrow); <g transform> zamiast zagniezdzonego <svg>
-    private static string Icon(string glyph, int x, int y, int size, string color)
+    internal static string Icon(string glyph, int x, int y, int size, string color)
     {
         var (viewBox, paths) = Glyphs.GetOrAdd(glyph, Load);
         var vb = viewBox.Split(' ').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();

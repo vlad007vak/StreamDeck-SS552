@@ -93,6 +93,7 @@ public static class PluginActions
 /// <param name="icons">Ikony stanu mic / output / cooler (czesci 6, 7); null = bez.</param>
 /// <param name="watch">Powiadomienia Core Audio (IAudio.Watch, D41); null = bez.</param>
 /// <param name="time">Zegar czasow odbioru zdarzen (gesty, D43); null = systemowy.</param>
+/// <param name="battery">Przycisk baterii System 8 (czesc 8); null = bez.</param>
 public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? strip = null, Func<string, KnobLevel>? level = null,
     StateIcons? icons = null, Func<Action, IDisposable>? watch = null, TimeProvider? time = null, BatteryButton? battery = null)
 {
@@ -218,14 +219,16 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
             else foreach (var g in gestures.Due(clock.GetUtcNow())) Execute(g.Command, g.Context, knob: false);
             if (strip is not null) SendImages(strip.Tick, "pasek");
             if (icons is not null) SendImages(icons.Tick, "ikony stanu");
+            if (battery is not null) SendImages(battery.Tick, "bateria");
         }
     }
 
-    // Najblizszy termin paska albo przytrzymania; null = czekac na zdarzenie
+    // Najblizszy termin paska, przytrzymania albo odczytu baterii; null = czekac na zdarzenie
     private TimeSpan? Wait()
     {
         TimeSpan? wait = strip is null ? null : StripWait(strip);
         if (gestures.Next() is { } hold && (wait is null || hold - clock.GetUtcNow() < wait)) wait = hold - clock.GetUtcNow();
+        if (battery?.Next() is { } read && (wait is null || read - clock.GetUtcNow() < wait)) wait = read - clock.GetUtcNow();
         return wait < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : wait;
     }
 
@@ -271,12 +274,14 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
         {
             strip?.Appear(e.Action ?? "", e.Context ?? "");
             icons?.Appear(e.Action ?? "", e.Context ?? "");
+            battery?.Appear(e.Action ?? "", e.Context ?? "");
             return;
         }
         if (e.Event == "willDisappear")
         {
             strip?.Disappear(e.Context ?? "");
             icons?.Disappear(e.Context ?? "");
+            battery?.Disappear(e.Context ?? "");
         }
         if (Gestures.Handles(e.Action) || e.Event == "willDisappear")
         {
@@ -284,6 +289,11 @@ public sealed class PluginHost(Func<string[], int> run, FileLog log, Strip? stri
             return;
         }
         if (e.Event == "keyUp") return;
+        if (BatteryButton.Handles(e.Action))
+        {
+            battery?.Press(); // bez komendy: odczyt i obraz przy Tick (D59)
+            return;
+        }
 
         var command = PluginActions.Command(e);
         if (command is null)
@@ -363,6 +373,7 @@ public static class PluginManifest
         foreach (var t in PluginActions.KnobTargets)
             actions.Add(Action(PluginActions.Prefix + "knob-" + t, "SS-552: volume / mute " + t, "Knob"));
         actions.Add(Action(PluginActions.Power, "SS-552: power (×2 sen, 2 s restart)", "Keypad"));
+        actions.Add(Action(PluginActions.Battery, "SS-552: bateria (Arctis / mysz)", "Keypad"));
 
         var manifest = new JsonObject
         {

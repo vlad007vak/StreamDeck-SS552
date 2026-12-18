@@ -32,7 +32,7 @@ public static class ProfileLayout
             P("open-cs2"), P("open-fortnite"), Hotkey(false, true, false, 0x79, "clip"), Hotkey(false, true, false, 0x52, "overlay"), Back("gry")),
         Page("system",
             P("lock"), P("app-taskmgr"), P("desktop"), new DeckSlot(PluginActions.Power, "SS-552: power", "power"), P("screens-off"),
-            P("open-pobrane"), P("open-mikser"), null, P("open-ustawienia"), Back("system")),
+            P("open-pobrane"), P("open-mikser"), new DeckSlot(PluginActions.Battery, "SS-552: bateria", "bateria"), P("open-ustawienia"), Back("system")),
         Page("nauka",
             P("open-semestr"), P("open-poczta"), P("open-usos"), P("open-gmail"), null,
             null, null, null, Folder("kod"), Back("nauka")),

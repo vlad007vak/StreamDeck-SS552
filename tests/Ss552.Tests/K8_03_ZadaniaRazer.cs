@@ -11,8 +11,8 @@ public sealed class K8_03_ZadaniaRazer : IDisposable
     public void Dispose() => c.Dispose();
 
     [Theory]
-    [InlineData(0x80, 0x87)] // CRC = 02 ^ 07 ^ 80
-    [InlineData(0x84, 0x83)]
+    [InlineData(0x80, 0x85)] // CRC = 02 ^ 07 ^ 80
+    [InlineData(0x84, 0x81)] // CRC = 02 ^ 07 ^ 84
     public void Request_BajtyRaportu(byte id, byte crc)
     {
         var r = RazerProtocol.Request(0x07, id);

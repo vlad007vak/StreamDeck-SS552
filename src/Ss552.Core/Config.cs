@@ -61,6 +61,9 @@ public static class ConfigLoader
           "terminal": "wt.exe",
           "claudeCode": "%USERPROFILE%\\.local\\bin\\claude.exe",
 
+          // Bateria Arctis na System 8 (czesc 8): HeadsetControl 4.3.0, tylko "-b -o json"
+          "headsetControl": "C:\\Program Files\\headsetcontrol 4.3.0\\bin\\headsetcontrol.exe",
+
           // "app <nazwa>": jest widoczne okno procesu "process" -> na wierzch; nie ma -> uruchom "path" z "arguments"
           "apps": {
             "claude":   { "path": "shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude", "process": "claude" },
@@ -164,6 +167,7 @@ public static class ConfigLoader
         cfg.VsCode = Expand(cfg.VsCode);
         cfg.Terminal = Expand(cfg.Terminal);
         cfg.ClaudeCode = Expand(cfg.ClaudeCode);
+        cfg.HeadsetControl = Expand(cfg.HeadsetControl);
         cfg.Apps = new Dictionary<string, AppEntry>(cfg.Apps ?? [], StringComparer.OrdinalIgnoreCase);
         foreach (var app in cfg.Apps.Values) app.Path = Expand(app.Path);
         cfg.Links = (cfg.Links ?? []).ToDictionary(

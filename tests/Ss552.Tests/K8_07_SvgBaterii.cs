@@ -52,8 +52,9 @@ public class K8_07_SvgBaterii
         var niebieski = BatterySvg.Render(BatteryDevice.Arctis, new(21));
         var czerwony = BatterySvg.Render(BatteryDevice.Arctis, new(20));
 
-        Assert.Equal(["21 %"], Pasek.Texts(niebieski));
-        Assert.Equal(["20 %"], Pasek.Texts(czerwony));
+        // bez spacji - jak w podgladzie wariantu 1 (tools/ikony/podglad-bateria.png) i na pasku
+        Assert.Equal(["21%"], Pasek.Texts(niebieski));
+        Assert.Equal(["20%"], Pasek.Texts(czerwony));
         Assert.Contains("#3B82F6", Wypelnienia(niebieski));
         Assert.DoesNotContain("#EF4444", Wypelnienia(niebieski));
         Assert.Contains("#EF4444", Wypelnienia(czerwony));
@@ -67,7 +68,7 @@ public class K8_07_SvgBaterii
     {
         Assert.True(Blyskawica(BatterySvg.Render(d, new(64, Charging: true))));
         Assert.False(Blyskawica(BatterySvg.Render(d, new(64))));
-        Assert.Equal(["64 %"], Pasek.Texts(BatterySvg.Render(d, new(64, Charging: true))));
+        Assert.Equal(["64%"], Pasek.Texts(BatterySvg.Render(d, new(64, Charging: true))));
     }
 
     [Theory]

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 using Ss552.Core;
 
 namespace Ss552;
@@ -104,7 +105,8 @@ internal sealed class WindowsPlatform : IPlatform
     public void Activate(WindowInfo window)
     {
         var h = window.Handle;
-        if (IsIconic(h)) ShowWindow(h, SW_RESTORE);
+        // WM_SYSCOMMAND zamiast ShowWindow: dziala tez dla okien podwyzszonych (Taskmgr), ShowWindow blokuje UIPI (Z6)
+        if (IsIconic(h)) PostMessageW(h, WM_SYSCOMMAND, SC_RESTORE, 0);
         AllowForeground();
         if (SetForegroundWindow(h) && GetForegroundWindow() == h) return;
 
@@ -123,9 +125,64 @@ internal sealed class WindowsPlatform : IPlatform
         }
     }
 
-    public void Minimize(WindowInfo window) => throw new NotImplementedException();
+    // Jak przycisk "_" okna: do paska zadan, tez dla okien podwyzszonych (Z6, D68)
+    public void Minimize(WindowInfo window) => PostMessageW(window.Handle, WM_SYSCOMMAND, SC_MINIMIZE, 0);
 
-    public byte[]? HidFeature(string match, byte[] request, TimeSpan wait) => throw new NotImplementedException();
+    public byte[]? HidFeature(string match, byte[] request, TimeSpan wait)
+    {
+        foreach (var path in HidPaths().Where(p => p.Contains(match, StringComparison.OrdinalIgnoreCase)))
+        {
+            // dostep 0: mysz jest zajeta przez system, a raporty feature przechodza (Z1); uchwyt od razu zamykany
+            using var h = CreateFileW(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+            if (h.IsInvalid) throw new Win32Exception();
+            if (FeatureLength(h) != request.Length) continue; // inna kolekcja tego interfejsu
+            if (!HidD_SetFeature(h, (byte[])request.Clone(), request.Length)) throw new Win32Exception();
+            Thread.Sleep(wait);
+            var response = new byte[request.Length]; // [0] = ID raportu 0
+            if (!HidD_GetFeature(h, response, response.Length)) throw new Win32Exception();
+            return response;
+        }
+        return null;
+    }
+
+    private static int FeatureLength(SafeFileHandle h)
+    {
+        if (!HidD_GetPreparsedData(h, out var pp)) throw new Win32Exception();
+        try
+        {
+            var caps = new ushort[32]; // HIDP_CAPS: Usage, UsagePage, Input-, Output-, FeatureReportByteLength, ...
+            HidP_GetCaps(pp, caps);
+            return caps[4];
+        }
+        finally { HidD_FreePreparsedData(pp); }
+    }
+
+    // Sciezki obecnych interfejsow HID, wyliczane przy kazdym odczycie (odbiornik moze sie przelaczyc, Z4)
+    private static List<string> HidPaths()
+    {
+        HidD_GetHidGuid(out var guid);
+        var list = new List<string>();
+        var set = SetupDiGetClassDevsW(ref guid, 0, 0, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+        if (set == INVALID_HANDLE_VALUE) throw new Win32Exception();
+        try
+        {
+            var d = new SP_DEVICE_INTERFACE_DATA { cbSize = Marshal.SizeOf<SP_DEVICE_INTERFACE_DATA>() };
+            for (uint i = 0; SetupDiEnumDeviceInterfaces(set, 0, ref guid, i, ref d); i++)
+            {
+                SetupDiGetDeviceInterfaceDetailW(set, ref d, 0, 0, out var size, 0);
+                var buf = Marshal.AllocHGlobal(size);
+                try
+                {
+                    Marshal.WriteInt32(buf, IntPtr.Size == 8 ? 8 : 6); // cbSize SP_DEVICE_INTERFACE_DETAIL_DATA_W
+                    if (SetupDiGetDeviceInterfaceDetailW(set, ref d, buf, size, out _, 0))
+                        list.Add(Marshal.PtrToStringUni(buf + 4)!);
+                }
+                finally { Marshal.FreeHGlobal(buf); }
+            }
+        }
+        finally { SetupDiDestroyDeviceInfoList(set); }
+        return list;
+    }
 
     public void ShellOpen(string target)
     {
@@ -199,12 +256,24 @@ internal sealed class WindowsPlatform : IPlatform
     private const int GWL_EXSTYLE = -20;
     private const nint WS_EX_TOOLWINDOW = 0x80;
     private const int DWMWA_CLOAKED = 14;
-    private const int SW_RESTORE = 9;
     private const uint INPUT_MOUSE = 0;
     private const uint ASFW_ANY = unchecked((uint)-1);
     private static readonly nint HWND_BROADCAST = 0xFFFF;
     private const uint WM_SYSCOMMAND = 0x0112;
     private static readonly nint SC_MONITORPOWER = 0xF170;
+    private static readonly nint SC_MINIMIZE = 0xF020;
+    private static readonly nint SC_RESTORE = 0xF120;
+    private const uint FILE_SHARE_READ = 1, FILE_SHARE_WRITE = 2, OPEN_EXISTING = 3;
+    private const uint DIGCF_PRESENT = 0x2, DIGCF_DEVICEINTERFACE = 0x10;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SP_DEVICE_INTERFACE_DATA
+    {
+        public int cbSize;
+        public Guid InterfaceClassGuid;
+        public int Flags;
+        public nint Reserved;
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct PROCESSENTRY32W
@@ -255,12 +324,29 @@ internal sealed class WindowsPlatform : IPlatform
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint h);
     [DllImport("user32.dll")] private static extern bool BringWindowToTop(nint h);
-    [DllImport("user32.dll")] private static extern bool ShowWindow(nint h, int cmd);
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint from, uint to, bool attach);
     [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(uint pid);
     [DllImport("user32.dll")] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
     [DllImport("user32.dll")] private static extern bool PostMessageW(nint h, uint msg, nint wParam, nint lParam);
     [DllImport("user32.dll", EntryPoint = "LockWorkStation", SetLastError = true)] private static extern bool NativeLockWorkStation();
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, nint sa, uint disposition, uint flags, nint template);
+
+    [DllImport("hid.dll")] private static extern void HidD_GetHidGuid(out Guid guid);
+    [DllImport("hid.dll", SetLastError = true)] private static extern bool HidD_GetPreparsedData(SafeFileHandle h, out nint pp);
+    [DllImport("hid.dll")] private static extern bool HidD_FreePreparsedData(nint pp);
+    [DllImport("hid.dll")] private static extern int HidP_GetCaps(nint pp, [Out] ushort[] caps);
+    [DllImport("hid.dll", SetLastError = true)] private static extern bool HidD_SetFeature(SafeFileHandle h, byte[] buf, int len);
+    [DllImport("hid.dll", SetLastError = true)] private static extern bool HidD_GetFeature(SafeFileHandle h, byte[] buf, int len);
+
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint SetupDiGetClassDevsW(ref Guid guid, nint enumerator, nint hwnd, uint flags);
+    [DllImport("setupapi.dll", SetLastError = true)]
+    private static extern bool SetupDiEnumDeviceInterfaces(nint set, nint info, ref Guid guid, uint index, ref SP_DEVICE_INTERFACE_DATA data);
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool SetupDiGetDeviceInterfaceDetailW(nint set, ref SP_DEVICE_INTERFACE_DATA data, nint detail, int size, out int required, nint info);
+    [DllImport("setupapi.dll")] private static extern bool SetupDiDestroyDeviceInfoList(nint set);
 
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint h, int attr, out int value, int size);
     [DllImport("powrprof.dll", SetLastError = true)] private static extern bool SetSuspendState(bool hibernate, bool force, bool wakeupEventsDisabled);

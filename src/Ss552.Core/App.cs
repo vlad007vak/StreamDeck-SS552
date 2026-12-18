@@ -24,7 +24,10 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
             {
                 var strip = sensors is null ? null : new Strip(sensors, TimeProvider.System, Location, log);
                 var icons = audio is null ? null : new StateIcons(ButtonState, log);
-                return new PluginHost(Run, log, strip, Level, icons, audio is null ? null : audio.Watch)
+                // sciezka HeadsetControl z konfigu przy kazdym odczycie - zmiana bez restartu (D62)
+                var reader = new BatteryReader(platform, () => ConfigLoader.Load(paths.ConfigFile).HeadsetControl, log);
+                var battery = new BatteryButton(reader.Read, TimeProvider.System, log);
+                return new PluginHost(Run, log, strip, Level, icons, audio is null ? null : audio.Watch, battery: battery)
                     .RunAsync(PluginArgs.Parse(args)).GetAwaiter().GetResult();
             }
             var config = ConfigLoader.Load(paths.ConfigFile);
@@ -77,6 +80,7 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
             case "volume": Audio(c).Volume(Arg(rest, "volume <cel> <n>").ToLowerInvariant(), Arg(rest[1..], "volume <cel> <n>")); break;
             case "mute": Audio(c).Mute(Arg(rest, "mute <cel>").ToLowerInvariant()); break;
             case "cooler": Cooler().Toggle(); break;
+            case "bateria": Battery(c, rest); break;
             case "shortcuts": Shortcuts(); break;
             case "diag": Diag(c); break;
             case "plugin-manifest": PluginManifest.Write(Arg(rest, "plugin-manifest <folder>")); break;
@@ -121,9 +125,23 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
         var window = platform.GetVisibleWindows()
             .FirstOrDefault(w => string.Equals(w.ProcessName, process, StringComparison.OrdinalIgnoreCase));
         if (window is not null)
-            platform.Activate(window);
+            Show(window);
         else
             platform.Start(new StartSpec(app.Path, app.Arguments, UseShell: true)); // z zasobnika: druga instancja pokazuje okno
+    }
+
+    // Okno juz na pierwszym planie -> zwin do paska zadan, inaczej na wierzch (D67)
+    private void Show(WindowInfo window)
+    {
+        if (platform.GetForegroundProcessId() == window.ProcessId) platform.Minimize(window);
+        else platform.Activate(window);
+    }
+
+    private void Battery(Ss552Config c, string[] rest)
+    {
+        if (rest.Length > 0) throw new UsageException("bateria nie ma argumentow");
+        var reader = new BatteryReader(platform, () => c.HeadsetControl, log);
+        log.Info($"bateria: arctis {reader.Arctis().Describe()} | razer {reader.Razer().Describe()}");
     }
 
     private void Open(Ss552Config c, string key)
@@ -148,7 +166,7 @@ public sealed class App(IPlatform platform, AppPaths paths, string? exePath = nu
                     || w.Title.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase)));
             if (window is not null)
             {
-                platform.Activate(window);
+                Show(window);
                 return;
             }
         }
