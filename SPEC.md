@@ -702,15 +702,88 @@ Zmiany starych kryteriów (wymaganie się zmienia — testy poprawiane w E7.3, z
 
 ---
 
+# Część 8 — Bateria (Arctis, Razer) i zwijanie aplikacji (`feature/bateria`)
+
+## 8.0 Zwiad E8.0 (2026-12-06 i 2026-12-18, przy Wladzie, tylko odczyt)
+Sondy `tools/zwiad/Sonda-Razer.cs` (jednorazowo; `petla <min>` — mysz i Arctis co 2 s, w logu tylko zmiany) i `tools/zwiad/Sonda-Okna.cs`, bez admina. Logi `tools/zwiad/*.log` (poza git).
+- **Z1 Razer — protokół.** OpenRazer (`master`, 12.2026) zna Viper V4 Pro: `0x00E6` = odbiornik, `0x00E5` = przewód; `transaction_id 0x1F`, **interfejs 3** (`index = 0x03`, nie 0 jak starsze myszy), czekanie 59,9 ms; odczyt poziomu `07/80` (`arg[1]` 0–255), ładowania `07/84` (`arg[1]` 0/1). Raport 90 B: status, tid, 2 B pakietów, protokół, rozmiar, klasa, id, 80 B argumentów, CRC = XOR bajtów 2–87, 0.
+- **Z2 Razer — Windows.** Jedyna kolekcja z raportem feature 91 B (ID 0 + 90 B): `HID\VID_1532&PID_00E6&MI_03` (usage page `0x000C`, usage `0x0001`). `CreateFile` z dostępem 0 (bez admina) → `HidD_SetFeature` → 60 ms → `HidD_GetFeature`: status `0x02`, CRC zgodne, **99 %** (06.12), **64 %** (18.12); ładowanie 0. Synapse niepotrzebny.
+- **Z3 Mysz wyłączona.** Od razu `status 0x04` (brak odpowiedzi myszy) na oba polecenia, przez cały czas wyłączenia (18.12 21:34:01–21:35:07 przy 60 s Wlada). **Po włączeniu pierwsza odpowiedź przez 1–3 s = `255` (fałszywe 100 %)**, potem prawdziwa (63 %). Raz (krótkie wył./wł.) odbiornik przeenumerował się w Windows (`LastArrivalDate` 21:32:38) i interfejs MI_03 zniknął na ~6 s → ścieżkę urządzenia szukać przy każdym odczycie, uchwytu nie trzymać.
+- **Z4 Ładowanie myszy — niesprawdzone** (Wlad nie ma kabla). Urządzenie `00E5` nigdy nie pojawiło się w Windows.
+- **Z5 Uśpienie myszy** — (wynik po teście 18.12 21:36–21:46).
+- **Z6 HeadsetControl 4.3.0.** Oficjalny instalator `headsetcontrol-windows-x86_64-setup.exe` (2 036 769 B, podpis GPG Denisa Arnsta / Sapd ✅, bez Authenticode) → `C:\Program Files\headsetcontrol 4.3.0\bin\headsetcontrol.exe`, **bez PATH**, folder z numerem wersji. Arctis `1038:227E` = „Arctis Nova 7 Gen 2” (README HeadsetControl). `-b -o json` ~65 ms.
+- **Z7 Arctis — stany** (`devices[0]`): włączone → `"status":"success"`, `battery {"status":"BATTERY_AVAILABLE","level":61}`; ładowanie → `BATTERY_CHARGING` z poziomem; **wyłączone → `"status":"partial"`, `{"status":"BATTERY_UNAVAILABLE","level":-1}`, kod wyjścia 0** (tekstowo: „Device is offline or not responding”); po włączeniu poziom wraca po kilku sekundach. Poziom drga o ±1 (30/29). Na 06.12 wyłączenia nie złapano — słuchawki nie były wyłączone.
+- **Z8 Okna.** Plugin (poziom Medium) widzi okno pierwszego planu i jego proces także dla okna podwyższonego. Menedżer zadań działa **podwyższony** (TokenElevation 1; UAC `EnableLUA` 1, `ConsentPromptBehaviorAdmin` 5): `ShowWindow(SW_MINIMIZE / SW_RESTORE)` nie działa (UIPI), **`PostMessage(WM_SYSCOMMAND, SC_MINIMIZE / SC_RESTORE)` działa w obie strony**. Notatnik: działają oba; sam `WM_SYSCOMMAND` też. Po zwinięciu fokus przechodzi do następnego okna (jak „_”). **Istniejący błąd:** `app-taskmgr` przy zwiniętym Menedżerze — okno dostaje fokus, ale zostaje zwinięte (`Activate` używa `ShowWindow(SW_RESTORE)`).
+- **Z9 Procesy.** `claude` — 12 procesów, okno ma jeden; Steam i Epic w zasobniku bez okna (zostaje „uruchom” — druga instancja pokazuje okno, jak dziś).
+
+> Decyzje Wlada (2026-12-18, wszystkie wg rekomendacji): niedostępne urządzenie — „—” i zostaje w cyklu (1a); naprawa `app-taskmgr` przy zwiniętym Menedżerze w tej części (2a); znaki urządzeń w stylu A, podgląd przed kodem (3a); ścieżka HeadsetControl w `config.json` (4a); błyskawica myszy wg OpenRazer, sprawdzenie, gdy będzie kabel (5a).
+
+## 8.1 Cel
+System 8 pokazuje baterię słuchawek Arctis Nova 7 Gen 2 i myszy Razer Viper V4 Pro (klik = następne urządzenie), a przyciski aplikacji (`app-*`, `vs`) zwijają okno, które już jest na pierwszym planie.
+
+## 8.2 Granice
+**Wchodzi:** akcja `local.ss552.bateria` (manifest, profil System 8, ikona generowana), odczyt Arctis przez HeadsetControl i Razer przez raport HID (tylko odczyt), komenda CLI `bateria` (do logu), zwijanie dla `app-*` i `vs`, naprawa przywracania zwiniętego okna podwyższonego (Menedżer zadań).
+**Nie wchodzi:** klawiatura Aula F75; mysz Bluetooth „X11mouse1”; zapis czegokolwiek do urządzeń (ustawienia, oświetlenie, DPI); inne funkcje HeadsetControl (sidetone, EQ, chatmix); `output` z wiedzą „słuchawki wyłączone” (§2.6 — osobna decyzja, nie teraz); zapamiętywanie wybranego urządzenia po restarcie pluginu; powiadomienia o niskim poziomie; zwijanie dla Terminala, Claude Code, build/test, VS Code (bez zmian).
+
+## 8.3 Decyzje części 8
+- **D58 Akcja `local.ss552.bateria`** — tylko pluginowa (jak `power`, D44): manifest (Keypad), profil System 8 (`2,1`) z ikoną `bateria.png` (styl A, glif `battery_7_24_filled`, akcent System #3B82F6) widoczną do pierwszego `setImage`. Bez wpisu w `ShortcutCatalog` i bez `.lnk`. Osobno komenda CLI **`ss552 bateria`** (poza katalogiem, jak `diag`): jednorazowy odczyt obu urządzeń do `log.txt` (`[INF] bateria: arctis 61 % | razer —`), kod 0 także przy niedostępnych — do kontroli R i diagnozy.
+- **D59 Cykl:** Arctis → Razer → Arctis. `keyDown` = następne urządzenie i od razu jego odczyt; `keyUp` nic. Wybór w pamięci pluginu (po restarcie pluginu / Stream Station — Arctis). Naciśnięcie nie wywołuje `App.Run` (to nie komenda CLI).
+- **D60 Kiedy czytać:** tylko wybrane urządzenie i tylko gdy przycisk widoczny — przy `willAppear`, po naciśnięciu, potem **co 5 min od ostatniego odczytu**. Niewidoczny → żadnego procesu HeadsetControl ani zapytania HID. Obraz wysyłany tylko, gdy różni się od wysłanego temu kontekstowi (jak D42).
+- **D61 Arctis:** istniejące `IPlatform.RunHidden(<headsetControl>, "-b -o json", katalog null, limit 2 s)` (bez okna). Wynik z `devices[0].battery`: `BATTERY_AVAILABLE` + `level` 0–100 → poziom; `BATTERY_CHARGING` + `level` 0–100 → poziom + błyskawica; wszystko inne (`BATTERY_UNAVAILABLE`, inne statusy, `level` poza 0–100, `device_count` 0, brak pól, zły JSON, wyjątek, limit czasu) → „—”. Kod wyjścia nie decyduje (Z7: wyłączone też 0). **Plik exe nie istnieje → stan „нет HC”** (bez uruchamiania).
+- **D62 Ścieżka HeadsetControl:** nowy klucz `headsetControl` w szablonie `config.json` = `C:\Program Files\headsetcontrol 4.3.0\bin\headsetcontrol.exe`; zmienne środowiskowe rozwijane jak w innych ścieżkach; czytana przy każdym odczycie (zmiana bez restartu, jak D15). Po aktualizacji HeadsetControl → „нет HC” → poprawić ten klucz.
+- **D63 Razer — transport:** nowa metoda **`IPlatform.HidFeature(string match, byte[] request, TimeSpan wait)`** → odpowiedź (ta sama długość) albo `null`, gdy nie ma obecnego interfejsu HID, którego ścieżka zawiera `match` (bez wielkości liter) i którego raport feature ma długość `request`. Windows: wyszukiwanie SetupDi **przy każdym wywołaniu** (Z3), `CreateFile` z dostępem 0, `HidD_SetFeature` → `wait` → `HidD_GetFeature`, uchwyt zamykany od razu; błąd Win32 → wyjątek.
+- **D64 Razer — protokół (Core):** raport 91 B (ID 0 + 90 B Razer, Z1), `transaction_id 0x1F`, rozmiar 2, CRC; czekanie 60 ms; **tylko polecenia odczytu 07/80 i 07/84** (stała lista, nic innego nie jest wysyłane — §5). Interfejsy po kolei: `vid_1532&pid_00e6&mi_03` (odbiornik), potem `vid_1532&pid_00e5&mi_03` (przewód — wg OpenRazer, niesprawdzone, Z4); pierwszy z odpowiedzią poprawną wygrywa. Poprawna = status `0x02`, zgodne CRC, klasa i id jak w żądaniu → poziom = round(`arg[1]` × 100 / 255); 07/84 `arg[1]` = 1 → błyskawica (niesprawdzone, Z4). Brak interfejsu, status ≠ `0x02` (Z3: `0x04` = mysz wyłączona), zła CRC / klasa, wyjątek → „—”.
+- **D65 Fałszywe 100 % (Z3):** `arg[1]` = 255 → obrazu nie zmieniać, powtórny odczyt po **3 s** (termin, nie sen w wątku STA); znowu 255 → 100 %; inna wartość → ona; „—” → „—”.
+- **D66 Ikona** — SVG generowany (jak pasek, D27; tylko SVG Tiny), 126×126, styl A: tło grafitowe z poświatą (gradient), u góry znak urządzenia — Arctis: glif `headphones_24_filled`, mysz: własny prosty kształt SVG (w Fluent nie ma myszy, nic nie pobieramy); pod spodem procent w kolorze strony System **#3B82F6**; **≤ 20 % — czerwony #EF4444**; ładowanie — błyskawica (kształt SVG) obok procentu; niedostępne — szare „—”; brak programu — szary napis „нет HC”. Dokładny wygląd — podgląd PNG w E8.1, wybór Wlada.
+- **D67 Zwijanie:** `RunApp` i `Vs` szukają okna jak dziś; okno jest i `GetForegroundProcessId()` == jego `ProcessId` → **`IPlatform.Minimize(window)`**; okno jest, inny proces na pierwszym planie → `Activate` (jak dziś); okna nie ma → start (jak dziś). Porównanie po PID, nie po uchwycie: na pierwszym planie może być dialog tego samego procesu — wtedy też zwijamy.
+- **D68 `Minimize` / przywracanie:** `Minimize` = `PostMessage(WM_SYSCOMMAND, SC_MINIMIZE)` (jak przycisk „_”, do paska zadań). W `Activate` zwinięte okno przywraca **`PostMessage(WM_SYSCOMMAND, SC_RESTORE)`** zamiast `ShowWindow(SW_RESTORE)` — działa dla okien podwyższonych (Z8, naprawia `app-taskmgr`) i nie czeka na zawieszone okno; reszta `Activate` bez zmian.
+- **D69 Plugin:** klasa **`BatteryButton`** (Core, tylko wątek STA, jak `StateIcons`): `Appear` / `Disappear` / `Press` / `Tick` (obrazy do wysłania) / `Next` (najbliższy termin: 5 min albo 3 s). `PluginHost` czeka też do terminu baterii; błąd odczytu → „—” i wpis w logu (sklejany, D46), pętla działa dalej. Odczyt w `Tick` blokuje wątek STA najwyżej ~2,2 s (limit HeadsetControl), typowo 65 ms (Arctis) / 130 ms (Razer).
+
+## 8.4 Zadania i kolejność
+1. **E8.0** zwiad — ✅ (§8.0).
+2. **E8.1** ikona profilu `bateria.png` (wiersz w `tools/ikony/ikony.csv`, `Rysuj-Ikony.ps1 -Wariant A`) + podgląd stanów ikony (D66: Arctis 61 %, 15 %, ładowanie, „—”, „нет HC”; mysz 64 %, „—”) → `tools/ikony/podglad-bateria.png` → **wybór Wlada**.
+3. **E8.2** testy K8.1–K8.10 przed kodem (zaślepki, czerwone) + zmiany starych testów (§8.8).
+4. **E8.3** kod: `src/Ss552.Core/Battery.cs` (parser HC, protokół Razer, `BatterySvg`, `BatteryButton`), `App` (`bateria`, `RunApp` / `Vs`), `PluginHost`, `PluginManifest`, `ProfileLayout`, `Config`; `src/Ss552/WindowsPlatform.cs` (`HidFeature`, `Minimize`, `Activate`). Wszystkie testy zielone.
+5. **E8.4** deploy (`deploy.ps1` — Wlad, zwykły terminal) + R8.1–R8.7 przy Wladzie.
+6. **E8.5** raport ✅/❌ K i R → „ок” Wlada → fast-forward do `main` → PROMPT_KONTYNUACJA, LOG, TODO, README.
+
+## 8.5 Kryteria gotowości
+- **K8.1 Parser HeadsetControl:** prawdziwe odpowiedzi z Z7 (`AVAILABLE` 61, `CHARGING` 61, `UNAVAILABLE` −1 / `partial`) → 61 %, 61 % + ładowanie, „—”; `device_count` 0, zły JSON, pusty tekst, `level` 101 / −1, brak `battery` → „—”.
+- **K8.2 Odczyt Arctis:** dokładnie `RunHidden("<headsetControl>", "-b -o json")` z limitem 2 s i ścieżką z konfigu (zmienne rozwinięte, zmiana konfigu działa bez restartu); brak pliku → „нет HC” bez `RunHidden`; wyjątek / limit czasu → „—”.
+- **K8.3 Żądania Razer:** bajty żądań 07/80 i 07/84 (91 B, `[2]` = 0x1F, `[6]` = 2, klasa, id, CRC = XOR `[3..88]` w `[89]`, reszta 0); kolejność `00e6&mi_03`, potem `00e5&mi_03`; czekanie 60 ms; w żadnym scenariuszu testów nie pada inne polecenie niż 07/80 i 07/84.
+- **K8.4 Odpowiedzi Razer:** prawdziwe odpowiedzi z Z2 / Z3 (`0xFD` → 99 %, `0xA4` → 64 %, `0xA0` → 63 %, status `0x04` → „—”); zła CRC, zła klasa / id, `null` z obu interfejsów, wyjątek → „—”; `00e6` „—” a `00e5` poprawny → poziom z `00e5`; 07/84 `arg[1]` = 1 → ładowanie.
+- **K8.5 Fałszywe 100 %:** 255 → brak nowego obrazu i termin +3 s; potem 164 → 64 %; dwa razy 255 → 100 %; 255, potem 0x04 → „—”.
+- **K8.6 Cykl i odświeżanie:** `willAppear` → odczyt Arctis i obraz; `keyDown` → Razer (odczyt + obraz), kolejny → Arctis; `keyUp` nic; odczyt co 5 min od ostatniego, nie częściej; niewidoczny przycisk → zero `RunHidden` / `HidFeature`; ten sam wynik → obraz nie wysyłany ponownie; `Next()` = najbliższy termin albo `null`; `willAppear` po `willDisappear` → obraz od nowa.
+- **K8.7 SVG ikony:** 126×126, tylko elementy SVG Tiny (lista jak K5.3); 21 % → #3B82F6, 20 % → #EF4444; błyskawica tylko przy ładowaniu; „—” i „нет HC” szare bez procentu; Arctis — ścieżki glifu `headphones_24_filled`, mysz — inny znak; `data:image/svg+xml;base64,`.
+- **K8.8 Plugin:** (fałszywa Stream Station) `willAppear` bateria → `setImage` na ten kontekst; `keyDown` bateria → nowy obraz, bez wywołania `run`; wyjątek odczytu nie zatrzymuje obsługi kolejnych przycisków; manifest zawiera `local.ss552.bateria` (Keypad); profil: System 8 (`2,1`) = bateria z `bateria.png` 126×126; brak `bateria.lnk` w katalogu skrótów.
+- **K8.9 Zwijanie:** dla każdego `app-*` (7) i `vs`: okno procesu na pierwszym planie (`ForegroundPid` = PID okna) → `Minimize` tego okna, bez `Activate` i `Start`; inny PID na pierwszym planie → `Activate` (jak dziś); brak okna → `Start` (jak dziś); `vs`: inne okno `devenv` (inny PID) na pierwszym planie → `Activate` właściwego.
+- **K8.10 CLI `bateria`:** jeden wpis `[INF]` w logu z obu urządzeń (`arctis 61 % | razer 64 %`, ładowanie, „—”, „нет HC”), kod 0 także gdy oba niedostępne; brak w `ShortcutCatalog`; nieznany argument → kod 2.
+
+## 8.6 Ręczne kontrole (przy Wladzie, po deployu)
+- **R8.1** System 8 po otwarciu strony pokazuje Arctis z % — **SVG na przycisku działa** (dotąd tylko na pasku).
+- **R8.2** Klik → mysz z %, klik → Arctis; po 5 min bez dotykania obraz odświeżony (log / zmiana %).
+- **R8.3** Arctis wyłączone → po kliknięciu „—”; włączone → %.
+- **R8.4** Mysz wyłączona → „—”; włączona → prawdziwy % (bez fałszywego 100 %).
+- **R8.5** Arctis na ładowaniu → błyskawica. (Błyskawica myszy — gdy Wlad będzie miał kabel.)
+- **R8.6** `ss552 bateria` z mojego terminala → wpis w `log.txt` zgodny z dekiem.
+- **R8.7** Każdy `app-*` i `vs`: nie działa → start; działa w tle → na wierzch; na pierwszym planie → zwija **do paska zadań** (nie do zasobnika); ponownie → na wierzch. Menedżer zadań zwinięty → `app-taskmgr` go rozwija.
+
+## 8.7 Ryzyka części 8
+- **SVG na przycisku Keypad niesprawdzone** (pasek to Knob). R8.1 ❌ → stop i pytanie do Wlada (zapas: gotowe PNG co 5 % z `Rysuj-Ikony.ps1` — zmiana SPEC).
+- **Uśpienie myszy** (Z5): śpiąca mysz = „—” do pierwszego ruchu — tak samo jak wyłączona.
+- **Synapse:** jeśli kiedyś zostanie zainstalowany, jego zapytania mogą się mieszać z naszymi (ten sam interfejs) → czasem „—”; nie obsługujemy.
+- **Aktualizacja HeadsetControl** zmienia folder → „нет HC” (D62). Inny format JSON w przyszłej wersji → „—” + log.
+- **Programy z „minimalizuj do zasobnika”** (np. ustawienia Discorda / Telegrama) przechwytują `SC_MINIMIZE` → zwinięcie do zasobnika zamiast paska; R8.7 pokaże, wtedy ustawienie programu, nie kod.
+- **Zawieszony HeadsetControl** blokuje przyciski do 2 s (D69).
+
+## 8.8 Czego nie zmieniać w części 8 (oprócz §5) i zmiany starych kryteriów
+- HID: tylko polecenia 07/80 i 07/84; HeadsetControl: tylko `-b -o json` — żadnych poleceń zmieniających ustawienia urządzeń.
+- `StateIcons` i jego 10 stanów (K6.10, K7.8) bez zmian; Terminal, Claude Code, build/test, VS Code bez zmian; pozostałe miejsca profilu bez zmian.
+- **Zmiany starych testów:** K3.9, K6.8, K7.7 — liczba akcji manifestu `Entries.Count + 5` → `+ 6` (bateria); `ProfileLayoutExpect` — System `2,1` = `bateria`; `K4_01_Mapa` — usunąć przypadek `("system", "2,1")` z `MiejscaPozniejszychCzesci_Puste`; `FakePlatform` (Support.cs) — nowe `HidFeature`, `Minimize` (interfejs `IPlatform`).
+
 # Części 8–9 — zarys (szczegóły i numery K przy starcie części)
 
-## Część 8 — Bateria (Arctis, Razer) i zwijanie aplikacji (`feature/bateria`)
-> Zmienione 2026-12-06 (odpowiedzi Wlada: bateria 1–7 = a, klawiatura A = b, aplikacje D, E = a; UKLAD zmieniony).
-- **System 8:** klik = następne urządzenie w cyklu **Arctis Nova 7 Gen 2 → Razer Viper V4 Pro → Arctis**, przycisk zostaje na wybranym. Ikona: znak urządzenia + % w kolorze strony; ≤ 20 % — czerwony; ładowanie — błyskawica; urządzenie niedostępne zostaje w cyklu z „—”. Odczyt po naciśnięciu i co 5 min, gdy przycisk widoczny.
-- **Arctis:** HeadsetControl **4.3.0** (instaluje Wlad, oficjalny instalator); `headsetcontrol -b -o json` w tle. Zarys K: parser JSON (`BATTERY_AVAILABLE`, `BATTERY_CHARGING`, `BATTERY_UNAVAILABLE`, …, `level = -1`), limit czasu procesu, brak programu → stan „нет HeadsetControl”.
-- **Razer Viper V4 Pro** (odbiornik USB `VID_1532&PID_00E6`, Synapse nie jest zainstalowany/uruchomiony): odczyt baterii raportem HID feature w protokole Razer (jak OpenRazer; tylko polecenie odczytu, bez zapisu ustawień). Najpierw rozpoznanie E8.0 (tylko odczyt); gdy mysz nie odpowiada — wypada z cyklu (bez zgadywania %).
-- **Klawiatura Aula F75** (odbiornik `VID_3554&PID_FA09`) — **nie wchodzi**: protokół baterii przez odbiornik nigdzie nie opisany, instrukcja podaje tylko diodę (< 30 %).
-- **Zwijanie aplikacji** (`app-*`: claude, telegram, steam, epic, discord, ssms, taskmgr; oraz `vs`): nie działa → uruchom; działa → okno na wierzch (jak dziś); okno procesu już na pierwszym planie → **zminimalizuj do paska zadań** (nie do zasobnika — `WM_CLOSE` zamknąłby Claude/SSMS). Terminal, Claude Code, build/test, VS Code — bez zmian.
+## Część 8 — szczegóły wyżej (§8.0–8.8)
 
 ## Część 9 — Discord: stan deafen i demonstracja ekranu (`feature/discord-ekran`)
 - **Główna 2 (deafen):** ikona stanu wł./wył. i przełączanie przez **Discord RPC** (lokalny IPC `discord-ipc-0`, własna aplikacja Wlada w Developer Portal — tworzy ją Wlad; jednorazowe „Autoryzuj” w Discordzie; `GET_VOICE_SETTINGS` + subskrypcja `VOICE_SETTINGS_UPDATE`, `SET_VOICE_SETTINGS`). Sekret klienta i token — tylko w `config.json` / pliku danych, nigdy w git. RPC jest w „zamkniętej becie” Discorda — jeśli rozpoznanie nie potwierdzi, stop i pytanie do Wlada (zapas: pamiętany stan przy skrócie). Odpowiedzi Wlada 2026-12-06: B, C = a.
