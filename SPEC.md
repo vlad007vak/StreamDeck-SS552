@@ -741,11 +741,11 @@ System 8 pokazuje baterię słuchawek Arctis Nova 7 Gen 2 i myszy Razer Viper V4
 
 ## 8.4 Zadania i kolejność
 1. **E8.0** zwiad — ✅ (§8.0).
-2. **E8.1** ikona profilu `bateria.png` (wiersz w `tools/ikony/ikony.csv`, `Rysuj-Ikony.ps1 -Wariant A`) + podgląd stanów ikony (D66: Arctis 61 %, 15 %, ładowanie, „—”, „нет HC”; mysz 64 %, „—”) → `tools/ikony/podglad-bateria.png` → **wybór Wlada**.
-3. **E8.2** testy K8.1–K8.10 przed kodem (zaślepki, czerwone) + zmiany starych testów (§8.8).
-4. **E8.3** kod: `src/Ss552.Core/Battery.cs` (parser HC, protokół Razer, `BatterySvg`, `BatteryButton`), `App` (`bateria`, `RunApp` / `Vs`), `PluginHost`, `PluginManifest`, `ProfileLayout`, `Config`; `src/Ss552/WindowsPlatform.cs` (`HidFeature`, `Minimize`, `Activate`). Wszystkie testy zielone.
-5. **E8.4** deploy (`deploy.ps1` — Wlad, zwykły terminal) + R8.1–R8.7 przy Wladzie.
-6. **E8.5** raport ✅/❌ K i R → „ок” Wlada → fast-forward do `main` → PROMPT_KONTYNUACJA, LOG, TODO, README.
+2. **E8.1** ikona profilu `bateria.png` (wiersz w `tools/ikony/ikony.csv`, `Rysuj-Ikony.ps1 -Wariant A`) + podgląd stanów ikony (D66: Arctis 61 %, 15 %, ładowanie, „—”, „нет HC”; mysz 64 %, „—”) → `tools/ikony/podglad-bateria.png` → **wybór Wlada** — ✅ wariant 1 (`4c8a89e`).
+3. **E8.2** testy K8.1–K8.10 przed kodem (zaślepki, czerwone) + zmiany starych testów (§8.8) — ✅ `bf8b39d`: 109 czerwonych / 711 zielonych z 820 (zielone nowe = zachowanie, które już działało).
+4. **E8.3** kod: `src/Ss552.Core/Battery.cs` (parser HC, protokół Razer, `BatterySvg`, `BatteryButton`), `App` (`bateria`, `RunApp` / `Vs`), `PluginHost`, `PluginManifest`, `ProfileLayout`, `Config`; `src/Ss552/WindowsPlatform.cs` (`HidFeature`, `Minimize`, `Activate`). Wszystkie testy zielone. — ✅ `d2bc7c4`: **820/820**; poprawione 2 błędy w moich testach (CRC żądań 0x85 / 0x81; tekst na ikonie „21%” bez spacji jak w podglądzie wariantu 1); `ss552 bateria` na żywym sprzęcie: `arctis 28 % | razer 63 %`, ~0,4 s.
+5. **E8.4** deploy (`deploy.ps1` — Wlad, zwykły terminal) + R8.1–R8.7 przy Wladzie. — ✅ 2026-12-18 22:03 (kopia `kopie\StreamDock_2026-12-18_220321`), wyniki w §8.9.
+6. **E8.5** raport ✅/❌ K i R → „ок” Wlada → fast-forward do `main` → PROMPT_KONTYNUACJA, LOG, TODO, README. — ✅ „Ок, сливай” 2026-12-18, `main` = `d2bc7c4`.
 
 ## 8.5 Kryteria gotowości
 - **K8.1 Parser HeadsetControl:** prawdziwe odpowiedzi z Z7 (`AVAILABLE` 61, `CHARGING` 61, `UNAVAILABLE` −1 / `partial`) → 61 %, 61 % + ładowanie, „—”; `device_count` 0, zły JSON, pusty tekst, `level` 101 / −1, brak `battery` → „—”.
@@ -781,9 +781,18 @@ System 8 pokazuje baterię słuchawek Arctis Nova 7 Gen 2 i myszy Razer Viper V4
 - `StateIcons` i jego 10 stanów (K6.10, K7.8) bez zmian; Terminal, Claude Code, build/test, VS Code bez zmian; pozostałe miejsca profilu bez zmian.
 - **Zmiany starych testów:** K3.9, K6.8, K7.7 — liczba akcji manifestu `Entries.Count + 5` → `+ 6` (bateria); `ProfileLayoutExpect` — System `2,1` = `bateria`; `K4_01_Mapa` — usunąć przypadek `("system", "2,1")` z `MiejscaPozniejszychCzesci_Puste`; `FakePlatform` (Support.cs) — nowe `HidFeature`, `Minimize` (interfejs `IPlatform`).
 
+## 8.9 Wyniki kontroli ręcznych (2026-12-18, przy Wladzie)
+- **R8.1 ✅** System 8 po otwarciu strony: Arctis z % — **SVG na przycisku działa** (ryzyko zamknięte, PNG niepotrzebne).
+- **R8.2 ✅** klik → mysz, klik → Arctis; bez dotykania: `22:10:12 arctis 40 % ladowanie` → `22:15:12 arctis 44 % ladowanie` (dokładnie 5 min).
+- **R8.3 ✅** Arctis wyłączone → „—” (HeadsetControl: `partial` / `BATTERY_UNAVAILABLE`); włączone → 29 %.
+- **R8.4 ✅** mysz wyłączona → „—” (22:06:29); włączona → 63 % (22:06:37), bez fałszywego 100 %.
+- **R8.5 ✅ Arctis** na ładowaniu → błyskawica. Błyskawica myszy i przewód (PID 00E5) — **nie sprawdzone** (Wlad nie ma kabla).
+- **R8.6 ✅** `ss552 bateria` z terminala Wlada → `arctis 30 % ladowanie | razer 63 %`, zgodne z dekiem.
+- **R8.7 ✅** `app-claude`, `-telegram`, `-steam`, `-discord`, `-ssms`, `-taskmgr`, `vs`: start → na wierzch → zwinięcie do paska zadań → na wierzch; zwinięty Menedżer zadań rozwija się. `app-epic` pominięty — Epic Games Launcher nie jest zainstalowany (stary błąd w logu: brak pliku).
+
 # Części 8–9 — zarys (szczegóły i numery K przy starcie części)
 
-## Część 8 — szczegóły wyżej (§8.0–8.8)
+## Część 8 — szczegóły wyżej (§8.0–8.9)
 
 ## Część 9 — Discord: stan deafen i demonstracja ekranu (`feature/discord-ekran`)
 - **Główna 2 (deafen):** ikona stanu wł./wył. i przełączanie przez **Discord RPC** (lokalny IPC `discord-ipc-0`, własna aplikacja Wlada w Developer Portal — tworzy ją Wlad; jednorazowe „Autoryzuj” w Discordzie; `GET_VOICE_SETTINGS` + subskrypcja `VOICE_SETTINGS_UPDATE`, `SET_VOICE_SETTINGS`). Sekret klienta i token — tylko w `config.json` / pliku danych, nigdy w git. RPC jest w „zamkniętej becie” Discorda — jeśli rozpoznanie nie potwierdzi, stop i pytanie do Wlada (zapas: pamiętany stan przy skrócie). Odpowiedzi Wlada 2026-12-06: B, C = a.
