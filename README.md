@@ -1,65 +1,84 @@
 # StreamDeck SS-552 — `ss552.exe`
 
-Narzędzie dla stream decka Redragon SS-552 (Stream Station): jedna aplikacja wiersza poleceń bez okna konsoli i bez praw administratora. Przyciski uruchamiają `ss552.exe <komenda>` — na razie przez skróty `.lnk` i wbudowaną akcję „Open”, od części 3 przez własny plugin.
+A C# tool and Stream Station plugin that turns a budget **Redragon SS-552** macro deck into a control panel for a Windows PC: audio devices and per-app volume, windows and projects, git and build commands, system actions, MSI Cooler Boost and headset/mouse battery — with live state icons and an info strip above the knobs (clock, weather, CPU/GPU load).
 
-Plan, kryteria i decyzje: [SPEC.md](SPEC.md). Kontynuacja pracy w nowym czacie: [PROMPT_KONTYNUACJA.md](PROMPT_KONTYNUACJA.md).
+One executable, no console window, no administrator rights, never shows message boxes (it must not steal focus from a game). Errors go to a log file.
 
-## Gdzie co leży
+## Parts
 
-| Co | Gdzie |
-|---|---|
-| Kod | `C:\Projects\Stream-deck` |
-| Wdrożony program | `%LOCALAPPDATA%\StreamDeckSS552\app\ss552.exe` |
-| Konfiguracja | `%APPDATA%\StreamDeckSS552\config.json` (tworzona przy pierwszym uruchomieniu, z komentarzami) |
-| Log błędów | `%APPDATA%\StreamDeckSS552\log.txt` (powyżej 1 MB → `log.old.txt`) |
-| Skróty dla „Open” | `%APPDATA%\StreamDeckSS552\skroty\*.lnk` |
-| Raport `diag` | `%APPDATA%\StreamDeckSS552\diag.txt` |
+Each part has its own section in `SPEC.md` with numbered acceptance criteria (`K…`), tests written before the code, its own git branch, and was merged into `main` only after all tests passed and a manual acceptance check on the real device.
 
-## Budowanie i wdrożenie
+| # | Part | Highlights |
+|---|---|---|
+| 1 | Core | JSON config with comments, CLI, "open or bring to front" for apps, project shortcuts (VS, VS Code, terminal, Claude Code, git, build/test), system actions, `.lnk` shortcuts, deploy script |
+| 2 | Audio | Windows Core Audio via COM (including `IPolicyConfig`): mute a specific microphone, switch the default output, volume/mute for master, Spotify, Discord or the foreground app |
+| 3 | Plugin + probe | Stream Station plugin over WebSocket in the same exe; a probe logged the device's undocumented events (403 recorded) |
+| 4 | Profile | Generator of the whole Stream Station profile: 5 pages, 50 icons drawn by a script from one glyph set |
+| 5 | Knobs and strip | Knob rotation/press; info strip with clock, weather (Open-Meteo), CPU and GPU (NVML) |
+| 6 | States and gestures | Event-driven state icons (microphone, output device); double press / long press gestures |
+| 7 | Cooler Boost | MSI laptop fan boost without a UAC prompt: bit in the EC written via WMI (`MSI_ACPI`) by a small helper started from a Task Scheduler task with highest privileges; the helper file is protected by an ACL |
+| 8 | Battery and windows | Headset battery via HeadsetControl, Razer mouse battery via HID feature reports (OpenRazer protocol, checksum, read-only); minimizing elevated windows via `WM_SYSCOMMAND` (UIPI) |
+| 9 | Discord *(in progress)* | Deafen state via Discord RPC and screen sharing via UI Automation |
+
+## Architecture
+
+```
+src/Ss552.Core     net10.0, no Windows APIs: config, commands, decisions, formatting.
+                   The outside world only through interfaces (IPlatform, IAudio, ISensors, …)
+src/Ss552          net10.0-windows, WinExe: entry point + Windows implementations
+                   (P/Invoke, COM / Core Audio, WMI, HID, WebSocket plugin host)
+src/Ss552.Cooler   small elevated helper for Cooler Boost (part 7)
+tests/Ss552.Tests  xUnit: Core tested on fakes + tests of the built exe (820 tests in main)
+```
+
+The same `ss552.exe` runs in two modes: **CLI** (`ss552.exe <command>`) or **plugin** (when Stream Station starts it with `-port … -pluginUUID …`). No extra dependencies beyond .NET, except `System.Management` for WMI in the Cooler helper.
+
+Every test is tagged with the acceptance criterion it checks:
+
+```powershell
+dotnet test Ss552.slnx --filter "K=K8.3"
+```
+
+## Build and deploy
+
+Requires the .NET 10 SDK (Windows).
 
 ```powershell
 dotnet test Ss552.slnx
 powershell -ExecutionPolicy Bypass -File deploy.ps1
 ```
 
-`deploy.ps1`: testy → `dotnet publish` (Release) do `%LOCALAPPDATA%\StreamDeckSS552\app` → `ss552.exe shortcuts`. Wymaga .NET 10.
+`deploy.ps1`: tests → `dotnet publish` (Release) → copies the plugin to Stream Station's plugin folder.
 
-## Komendy
-
-| Komenda | Działanie |
+| What | Where |
 |---|---|
-| `app <nazwa>` | okno aplikacji na wierzch, a gdy go nie ma — uruchomienie (`claude`, `telegram`, `steam`, `epic`, `discord`, `ssms`, `taskmgr`; lista w `apps` konfigu) |
-| `open <klucz>` | folder / strona / URI z `links` (`semestr`, `projekty`, `pobrane`, `mikser`, `ustawienia`, `poczta`, `usos`, `gmail`, `cs2`, `fortnite`) |
-| `vs` | Visual Studio z rozwiązaniem bieżącego projektu (`.slnx` przed `.sln`); otwarte okno → na wierzch |
-| `vscode` | VS Code w folderze projektu |
-| `terminal` | Windows Terminal w folderze projektu |
-| `claude-code` | Claude Code w terminalu, w folderze projektu |
-| `git-status` | `git fetch && git status` w terminalu |
-| `git-pull` | `git pull --ff-only` w terminalu |
-| `github` | strona repozytorium (`origin`), a gdy go brak — github.com |
-| `build-test` | `dotnet build && dotnet test` w terminalu |
-| `lock` / `desktop` / `screens-off` / `sleep` / `restart` | blokada / pulpit / wygaszenie ekranów / uśpienie (nie hibernacja) / restart |
-| `mic` | wycisza / włącza mikrofon Fifine (urządzenie z `audio.microphone`, nie domyślne) |
-| `output` | domyślne wyjście: słuchawki Arctis ↔ głośniki GS3 (tylko role Console i Multimedia — urządzenie komunikacji Discorda zostaje) |
-| `volume <cel> <±n>` | głośność o n × `audio.stepPercent` (2 %); cel: `master`, `spotify`, `discord`, `foreground` (aplikacja na wierzchu) |
-| `mute <cel>` | wyciszenie celu (jak wyżej) |
-| `shortcuts` | tworzy skróty `.lnk` dla wszystkich komend |
-| `diag` | raport: konfiguracja, czy ścieżki istnieją, urządzenia audio z rolami, sesje audio, widoczne okna |
+| Deployed program | `%LOCALAPPDATA%\StreamDeckSS552\app\ss552.exe` |
+| Config | `%APPDATA%\StreamDeckSS552\config.json` (created on first run, with comments) |
+| Error log | `%APPDATA%\StreamDeckSS552\log.txt` (over 1 MB → `log.old.txt`) |
+| `diag` report | `%APPDATA%\StreamDeckSS552\diag.txt` |
 
-Kody wyjścia: `0` OK, `1` błąd wykonania, `2` złe użycie albo błędny `config.json`. Szczegóły zawsze w `log.txt` — program nigdy nie pokazuje okien z błędami (nie kradnie fokusu w grze).
+`config.json` can be edited in Notepad: `//` comments and trailing commas are allowed, a missing key means the default value, `%APPDATA%`-style variables are expanded. An error in the file is logged with the line number and the file is never overwritten.
 
-## Podpięcie przycisku w Stream Station (do czasu pluginu)
+## Commands
 
-Akcja **Open** → ścieżka do skrótu, np. `%APPDATA%\StreamDeckSS552\skroty\app-telegram.lnk`. Akcja „Open” nie przyjmuje argumentów, dlatego każdy przycisk ma własny skrót.
+| Command | What it does |
+|---|---|
+| `app <name>` | bring the app's window to the front or start it (`claude`, `telegram`, `steam`, `epic`, `discord`, `ssms`, `taskmgr`; list in `apps` in the config) |
+| `open <key>` | folder / web page / URI from `links` in the config |
+| `vs` / `vscode` / `terminal` / `claude-code` | open the current project in Visual Studio (`.slnx` before `.sln`), VS Code, Windows Terminal or Claude Code |
+| `git-status` / `git-pull` / `github` / `build-test` | `git fetch && git status`, `git pull --ff-only`, the repository page, `dotnet build && dotnet test` |
+| `lock` / `desktop` / `screens-off` / `sleep` / `restart` | lock, show desktop, turn screens off, sleep (not hibernate), restart |
+| `mic` | mute / unmute the configured microphone (not the default one) |
+| `output` | switch the default output between headphones and speakers (Console and Multimedia roles only — Discord's communication device stays) |
+| `volume <target> <±n>` / `mute <target>` | volume step or mute for `master`, `spotify`, `discord` or `foreground` |
+| `cooler` | toggle MSI Cooler Boost through the helper |
+| `bateria` | battery level of the headset and mouse |
+| `profile <folder>` / `plugin-manifest <folder>` | write the Stream Station profile / plugin manifest |
+| `shortcuts` | create `.lnk` shortcuts for all commands |
+| `diag` | report: config, whether paths exist, audio devices with roles, audio sessions, visible windows |
 
-## Konfiguracja
+Exit codes: `0` OK, `1` runtime error, `2` wrong usage or invalid `config.json`.
 
-Plik `config.json` można edytować w Notatniku: komentarze `//` i przecinki na końcu są dozwolone, brakujący klucz = wartość domyślna, `%APPDATA%` itp. są rozwijane. Bieżący projekt zmienia się kluczem `"project"`. Błąd w pliku → wpis w logu z numerem linii; plik nie jest nadpisywany.
+## How it was built
 
-## Testy
-
-xUnit, każdy test oznaczony kryterium ze SPEC (`[Trait("K", "K1.x")]`):
-
-```powershell
-dotnet test Ss552.slnx --filter "K=K1.6"
-```
+Built by Vladyslav Vakula with an AI-assisted workflow (Claude Code): spec with numbered criteria → tests first → code → manual acceptance → merge. `SPEC.md` and `PROMPT_KONTYNUACJA.md` are the working documents (in Polish).
